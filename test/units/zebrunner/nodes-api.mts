@@ -814,6 +814,18 @@ describe('zebrunner: node API', function() {
       expect(replyHeaders[zebrunnerNodes.SCREEN_TICKET_HEADER]).to.be.a('string')
       var ticket = replyHeaders[zebrunnerNodes.SCREEN_TICKET_HEADER]
       expect(zebrunnerNodes.verifyScreenTicket(TOKEN, ticket, 'serial1', 7404)).to.equal(true)
+      // for the user who uses the device, once
+      var claims = zebrunnerNodes.readScreenTicket(TOKEN, ticket, 'serial1', 7404)!
+      expect(claims).to.include({
+        version: 2, admin: false, userHash: zebrunnerNodes.sha256(USER.email)
+      })
+      expect(claims.nonce).to.match(/^[0-9a-f]{32}$/)
+      // an admin who does not use the device gets a ticket of an admin
+      expect(await call('getScreenAuth', {user: ADMIN, headers: {'x-original-uri': URI}}))
+        .to.eql({code: 204, body: null})
+      expect(zebrunnerNodes.readScreenTicket(
+        TOKEN, replyHeaders[zebrunnerNodes.SCREEN_TICKET_HEADER], 'serial1', 7404
+      )).to.include({admin: true, userHash: zebrunnerNodes.sha256(ADMIN.email)})
       expect(await call('getScreenAuth', {
         user: {email: 'other@example.com', privilege: 'user'}
       , headers: {'x-original-uri': URI}

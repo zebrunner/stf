@@ -545,9 +545,12 @@ describe('zebrunner: nodes', function() {
     var NOW = Date.UTC(2026, 0, 1)
     var HASH = zebrunnerNodes.sha256(TOKEN)
     var TTL = zebrunnerNodes.SCREEN_TICKET_TTL_SECONDS * 1000
+    var SKEW = zebrunnerNodes.SCREEN_TICKET_SKEW_SECONDS * 1000
+    var OWNER = {email: 'alice@example.com', admin: false}
+    var ADMIN = {email: 'admin@example.com', admin: true}
 
-    function ticketAt(now: number, port = 7404): string {
-      return zebrunnerNodes.screenTicket(HASH, 'serial1', port, now)!
+    function ticketAt(now: number, port = 7404, user = OWNER): string {
+      return zebrunnerNodes.screenTicket(HASH, 'serial1', port, user, now, false)!
     }
 
     function verify(ticket: string, now = NOW, serial = 'serial1', port = 7404, token = TOKEN) {
@@ -562,13 +565,22 @@ describe('zebrunner: nodes', function() {
       return {headers: headers, socket: {remoteAddress: address}}
     }
 
+    function refusal(
+      req: ReturnType<typeof client>
+    , owner: string | null = OWNER.email
+    , token: string | null = TOKEN
+    , now = Date.now()
+    ) {
+      return zebrunnerNodes.screenClientRefusal(req, token, 'serial1', 7404, owner, now, false)
+    }
+
     function allowed(req: ReturnType<typeof client>, token: string | null = TOKEN) {
-      return zebrunnerNodes.screenClientAllowed(req, token, 'serial1', 7404)
+      return refusal(req, OWNER.email, token) === null
     }
 
     it('should take the ticket of STF for the screen of the device only', function() {
       var ticket = ticketAt(NOW)
-      expect(ticket).to.match(/^v1\.[0-9]+\.[0-9a-f]{64}$/)
+      expect(ticket).to.match(/^v2\.[0-9]+\.[0-9a-f]{32}\.o[0-9a-f]{64}\.[0-9a-f]{64}$/)
       expect(verify(ticket)).to.equal(true)
       expect(verify(ticket, NOW, 'serial2')).to.equal(false)
       expect(verify(ticket, NOW, 'serial1', 7405)).to.equal(false)
@@ -576,22 +588,95 @@ describe('zebrunner: nodes', function() {
       expect(verify(ticket, NOW, 'serial1', 7404, other)).to.equal(false)
     })
 
-    it('should refuse an expired, a far future or a forged ticket', function() {
+    it('should live 30 s and refuse an expired, a far future or a forged ticket', function() {
+      expect(TTL).to.equal(30000)
       var ticket = ticketAt(NOW)
       expect(verify(ticket, NOW + TTL)).to.equal(true)
       expect(verify(ticket, NOW + TTL + 1000)).to.equal(false)
-      expect(verify(ticketAt(NOW + 2 * TTL))).to.equal(false)
+      // the clock of the node may be behind the one of the head by SKEW
+      expect(verify(ticketAt(NOW + SKEW))).to.equal(true)
+      expect(verify(ticketAt(NOW + SKEW + 1000))).to.equal(false)
       var parts = ticket.split('.')
-      expect(verify([parts[0], String(Number(parts[1]) + 10), parts[2]].join('.'))).to.equal(false)
-      var forged = ['', 'v1', 'v1.1.' + 'g'.repeat(64), ticket + '0', ticket.toUpperCase()]
+      expect(verify([parts[0], String(Number(parts[1]) + 10)].concat(parts.slice(2)).join('.')))
+        .to.equal(false)
+      // another user, the admin flag or another nonce: the MAC does not match
+      var subject = parts[3]!
+      expect(verify(parts.slice(0, 3).concat(['a' + subject.slice(1), parts[4]!]).join('.')))
+        .to.equal(false)
+      expect(verify(parts.slice(0, 3).concat(['o' + 'b'.repeat(64), parts[4]!]).join('.')))
+        .to.equal(false)
+      expect(verify([parts[0], parts[1], 'c'.repeat(32)].concat(parts.slice(3)).join('.')))
+        .to.equal(false)
+      var forged = ['', 'v2', 'v2.1.' + 'g'.repeat(64), ticket + '0', ticket.toUpperCase()]
       forged.forEach(function(bad) {
         expect(verify(bad), bad).to.equal(false)
       })
     })
 
-    it('should make no ticket without the hash of a node token', function() {
-      expect(zebrunnerNodes.screenTicket(null, 'serial1', 7404, NOW)).to.equal(null)
-      expect(zebrunnerNodes.screenTicket('x', 'serial1', 7404, NOW)).to.equal(null)
+    it('should make a new ticket every time', function() {
+      expect(ticketAt(NOW)).not.to.equal(ticketAt(NOW))
+    })
+
+    it('should make no ticket without the hash of a node token or a user', function() {
+      expect(zebrunnerNodes.screenTicket(null, 'serial1', 7404, OWNER, NOW)).to.equal(null)
+      expect(zebrunnerNodes.screenTicket('x', 'serial1', 7404, OWNER, NOW)).to.equal(null)
+      expect(zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, null, NOW, false)).to.equal(null)
+      expect(zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, {email: '', admin: false}, NOW
+      , false)).to.equal(null)
+    })
+
+    it('should take a ticket once only', function() {
+      var ticket = ticketAt(Date.now())
+      expect(refusal(client(ticket))).to.equal(null)
+      expect(refusal(client(ticket))).to.equal('the screen ticket was used before')
+      expect(refusal(client(ticketAt(Date.now())))).to.equal(null)
+    })
+
+    it('should take the ticket of a user while the user uses the device only', function() {
+      var ticket = ticketAt(Date.now())
+      expect(refusal(client(ticket), 'bob@example.com'))
+        .to.equal('the screen ticket is for a user who does not use the device now')
+      expect(refusal(client(ticket), null))
+        .to.equal('the screen ticket is for a user who does not use the device now')
+      // refused, not used up
+      expect(refusal(client(ticket), OWNER.email)).to.equal(null)
+    })
+
+    it('should take the ticket of an admin whoever uses the device', function() {
+      expect(refusal(client(ticketAt(Date.now(), 7404, ADMIN)), 'bob@example.com')).to.equal(null)
+      expect(refusal(client(ticketAt(Date.now(), 7404, ADMIN)), null)).to.equal(null)
+    })
+
+    it('should take a v1 ticket with STF_SCREEN_TICKET_V1=true only', function() {
+      var v1 = zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, null, NOW, true)!
+      expect(v1).to.match(/^v1\.[0-9]+\.[0-9a-f]{64}$/)
+      expect(zebrunnerNodes.readScreenTicket(TOKEN, v1, 'serial1', 7404, NOW, false)).to.equal(null)
+      expect(zebrunnerNodes.readScreenTicket(TOKEN, v1, 'serial1', 7404, NOW, true))
+        .to.include({version: 1})
+      expect(zebrunnerNodes.readScreenTicket(TOKEN, v1, 'serial1', 7405, NOW, true)).to.equal(null)
+      var env = process.env[zebrunnerNodes.SCREEN_TICKET_V1]
+      try {
+        delete process.env[zebrunnerNodes.SCREEN_TICKET_V1]
+        expect(zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, OWNER)).to.match(/^v2\./)
+        expect(refusal(client(zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, null, Date.now()
+        , true)!))).to.equal('no valid screen ticket')
+        process.env[zebrunnerNodes.SCREEN_TICKET_V1] = 'true'
+        expect(zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, OWNER)).to.match(/^v1\./)
+        var legacy = client(zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, null)!)
+        // reusable and for any user, as before
+        expect(refusal(legacy, null)).to.equal(null)
+        expect(refusal(legacy, null)).to.equal(null)
+        // a v2 ticket is taken as well
+        expect(refusal(client(ticketAt(Date.now())))).to.equal(null)
+      }
+      finally {
+        if (typeof env === 'undefined') {
+          delete process.env[zebrunnerNodes.SCREEN_TICKET_V1]
+        }
+        else {
+          process.env[zebrunnerNodes.SCREEN_TICKET_V1] = env
+        }
+      }
     })
 
     it('should open the screen to the ticket of STF and the container itself only', function() {
@@ -606,17 +691,73 @@ describe('zebrunner: nodes', function() {
 
     it('should open the screen to any host with STF_SCREEN_WITHOUT_TICKET only', function() {
       var req = client(null)
-      expect(zebrunnerNodes.screenClientAllowed(req, null, 'serial1', 7404, Date.now(), true))
+      var now = Date.now()
+      expect(zebrunnerNodes.screenClientAllowed(req, null, 'serial1', 7404, null, now, true))
         .to.equal(true)
-      expect(zebrunnerNodes.screenClientAllowed(req, null, 'serial1', 7404, Date.now(), false))
+      expect(zebrunnerNodes.screenClientAllowed(req, null, 'serial1', 7404, null, now, false))
         .to.equal(false)
     })
 
     it('should open the screen to no other host without a node token', function() {
-      var ticket = ticketAt(Date.now())
-      ;[null, '', 'legacy-shared-token'].forEach(function(token) {
-        expect(allowed(client(ticket), token), String(token)).to.equal(false)
+      var tokens = [null, '', 'legacy-shared-token']
+      tokens.forEach(function(token) {
+        expect(allowed(client(ticketAt(Date.now())), token), String(token)).to.equal(false)
         expect(allowed(client(null, '127.0.0.1'), token)).to.equal(true)
+      })
+    })
+
+    describe('screenVerifier', function() {
+      var NODE_TOKEN = process.env.STF_NODE_TOKEN
+      var warned: string[]
+
+      beforeEach(function() {
+        process.env.STF_NODE_TOKEN = TOKEN
+        warned = []
+      })
+
+      afterEach(function() {
+        if (typeof NODE_TOKEN === 'undefined') {
+          delete process.env.STF_NODE_TOKEN
+        }
+        else {
+          process.env.STF_NODE_TOKEN = NODE_TOKEN
+        }
+      })
+
+      function verifyWith(group: {get(): PromiseLike<{email: string}>}, req: object) {
+        var verifyClient = zebrunnerNodes.screenVerifier('serial1', 7404, group
+        , function(format: string, ...args: unknown[]) {
+            warned.push([format].concat(args.map(String)).join(' '))
+          })
+        return new Promise<string>(function(resolve) {
+          verifyClient({req: req as ReturnType<typeof client>}, function(result, code) {
+            resolve(result ? 'open' : String(code))
+          })
+        })
+      }
+
+      it('should take a ticket for the owner of the device once', async function() {
+        var group = {
+          get: function() {
+            return Promise.resolve({email: OWNER.email})
+          }
+        }
+        var ticket = ticketAt(Date.now())
+        expect(await verifyWith(group, client(ticket))).to.equal('open')
+        expect(await verifyWith(group, client(ticket))).to.equal('401')
+        expect(warned.join('\n')).to.include('the screen ticket was used before')
+      })
+
+      it('should refuse the ticket of a user when the device has no owner', async function() {
+        var group = {
+          get: function() {
+            return Promise.reject(new Error('no group'))
+          }
+        }
+        expect(await verifyWith(group, client(ticketAt(Date.now())))).to.equal('401')
+        expect(await verifyWith(group, client(ticketAt(Date.now(), 7404, ADMIN))))
+          .to.equal('open')
+        expect(await verifyWith(group, client(null, '127.0.0.1'))).to.equal('open')
       })
     })
 
