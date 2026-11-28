@@ -17,6 +17,8 @@ import * as uuid from 'uuid'
 import wire from '../../../wire/index.js'
 import wireutil from '../../../wire/util.js'
 import wirerouter from '../../../wire/router.js'
+// Fork (Zebrunner): the notes of the devices
+import {DEVICE_NOTE_MAX_LENGTH, cleanDeviceNote} from '../../../util/zebrunner-device-note.js'
 import type {DeviceDocument, GroupDocument} from '../../../types/stf.js'
 import type {Response} from 'express'
 import type {
@@ -500,7 +502,14 @@ function putDeviceInfoBySerial(req: ApiRequest, res: Response) {
       var updates: Promise<unknown>[] = []
       // Update fields based on given body
       if (_.has(body, 'note')) {
-        updates.push(dbapi.setDeviceNote(serial, body!.note!))
+        // Fork (Zebrunner): a clean text (lib/util/zebrunner-device-note.ts)
+        const note = cleanDeviceNote(body!.note)
+        if (note === null) {
+          return apiutil.respond(
+            res, 400, `The note is not a text of at most ${DEVICE_NOTE_MAX_LENGTH} characters`
+          )
+        }
+        updates.push(dbapi.setDeviceNote(serial, note))
       }
       // Fork (Zebrunner): the status of a device managed by Zebrunner
       if (typeof body?.status === 'string') {

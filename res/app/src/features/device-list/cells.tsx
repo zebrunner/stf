@@ -6,8 +6,10 @@ import {updateDeviceNote} from '@/core/devices/store'
 import type {Device, DeviceBrowserApp} from '@/core/devices/types'
 import {useTranslation} from '@/core/i18n'
 import {stateClass, stateColor} from '@/ui/device-state'
+import {isAdmin} from '@/core/app-state'
 import {canStartUsing, controlHref, type DeviceActions} from './device-actions'
 import classes from './DeviceList.module.css'
+import {DEVICE_NOTE_MAX_LENGTH, canEditNote} from './zebrunner'
 
 export function canShowPhoto(device: Device): boolean {
   return Boolean(device.name && device.image)
@@ -129,6 +131,7 @@ export function NoteCell({device}: {device: Device}) {
           size='xs'
           autoFocus
           value={draft}
+          maxLength={DEVICE_NOTE_MAX_LENGTH}
           aria-label={t('Notes')}
           onChange={(event) => setDraft(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -153,7 +156,7 @@ export function NoteCell({device}: {device: Device}) {
   return (
     <Group gap={6} wrap='nowrap' className={`device-note ${classes.note}`}>
       <span>{device.notes || ''}</span>
-      <ActionIcon
+      {canEditNote(device, isAdmin()) && <ActionIcon
         size='xs'
         variant='subtle'
         color='gray'
@@ -162,7 +165,7 @@ export function NoteCell({device}: {device: Device}) {
         aria-label={t('Notes')}
       >
         <IconPencil size={12} />
-      </ActionIcon>
+      </ActionIcon>}
     </Group>
   )
 }

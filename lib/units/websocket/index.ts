@@ -71,6 +71,7 @@ import {guardSocket} from '../../util/zebrunner-guard.js'
 import {channelGuard} from './zebrunner-channels.js'
 import zebrunnerSession from '../../util/zebrunner-session.js'
 import accessTokens from '../../util/zebrunner-access-tokens.js'
+import {deviceNoteHandler} from '../../util/zebrunner-device-note.js'
 
 var request = Promise.promisifyAll(cypressRequest) as unknown as PromisifiedRequest
 var adb = adbutil()
@@ -591,11 +592,10 @@ export default function(options: WebsocketOptions) {
         // Global messages for all clients using socket.io
         //
         // Device note
-        .on('device.note', function(data) {
-          return dbapi.setDeviceNote(data.serial, data.note)
-            .then(function() {
-              return dbapi.loadDevice(user.groups.subscribed, data.serial)
-            })
+        // Fork (Zebrunner): an admin or the user of the device only, a clean text
+        // (lib/util/zebrunner-device-note.ts)
+        .on('device.note', deviceNoteHandler(log, user, dbapi, function(serial) {
+          return dbapi.loadDevice(user.groups.subscribed, serial)
             .then(function(cursor) {
               if (cursor) {
                 cursor.next(function(err, device) {
@@ -611,7 +611,7 @@ export default function(options: WebsocketOptions) {
                 })
               }
             })
-        })
+        }))
         // Client specific messages
         //
         // Settings
