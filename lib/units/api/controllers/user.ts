@@ -18,6 +18,9 @@ import apiutil from '../../../util/apiutil.js'
 import accessTokens from '../../../util/zebrunner-access-tokens.js'
 import type {AccessTokenDocument, DeviceDocument} from '../../../types/stf.js'
 import lockutil from '../../../util/lockutil.js'
+import zebrunnerConnect from '../../../util/zebrunner-connect.js'
+import zebrunnerSession from '../../../util/zebrunner-session.js'
+import proxyaddr from 'proxy-addr'
 import type {Response} from 'express'
 import type {
   AddUserDeviceBody
@@ -282,8 +285,40 @@ function rebootUserDeviceBySerial(req: ApiRequest, res: Response) {
   })
 }
 
+// Fork (Zebrunner): the addresses the remote debug accepts (ZEBRUNNER.md#remote-debug): the client
+// of the request (the address stf-proxy saw) and the ones of the body, for a client that asks on
+// behalf of another host (mcloud-grid for the host of the test); IP addresses only, no networks
+var MAX_CONNECT_ADDRESSES = 8
+
+function remoteConnectAddresses(req: ApiRequest): string[] | null {
+  var addresses = [zebrunnerConnect.normalizeAddress(proxyaddr(req, zebrunnerSession.trustProxy))]
+  var param = req.swagger.params.options
+  var body = param && param.value
+  var extra = body && body.addresses
+  if (typeof extra === 'undefined' || extra === null) {
+    return addresses.filter(Boolean)
+  }
+  if (!Array.isArray(extra) || extra.length > MAX_CONNECT_ADDRESSES) {
+    return null
+  }
+  for (var value of extra) {
+    var address = zebrunnerConnect.normalizeAddress(value)
+    if (!address) {
+      return null
+    }
+    addresses.push(address)
+  }
+  return _.uniq(addresses.filter(Boolean))
+}
+
 function remoteConnectUserDeviceBySerial(req: ApiRequest, res: Response) {
   var serial = req.swagger.params.serial.value
+  var addresses = remoteConnectAddresses(req)
+  if (!addresses) {
+    apiutil.respond(res, 400, 'Bad Request (addresses: up to ' + MAX_CONNECT_ADDRESSES +
+      ' IP addresses)')
+    return
+  }
 
   withOwnedDevice(req, res, serial, 'Device is not owned by you or is not available'
   , function(device) {
@@ -329,7 +364,7 @@ function remoteConnectUserDeviceBySerial(req: ApiRequest, res: Response) {
           device.channel
         , wireutil.transaction(
             responseChannel
-          , new wire.ConnectStartMessage(req.user.email, adbPublicKeys)
+          , new wire.ConnectStartMessage(req.user.email, adbPublicKeys, addresses)
           )
         ])
       })

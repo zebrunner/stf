@@ -13,9 +13,8 @@ import wire from '../../../wire/index.js'
 import wireutil from '../../../wire/util.js'
 import lifecycle from '../../../util/lifecycle.js'
 import adbkeyutil from '../../../util/adbkeyutil.js'
-import type {ExtendedPublicKey} from '@devicefarmer/adbkit'
-type TcpUsbServer = import('@devicefarmer/adbkit/dist/src/adb/tcpusb/server.js').default
-import type {EventEmitter} from 'events'
+import zebrunnerConnect from '../../../util/zebrunner-connect.js'
+import type {ExtendedPublicKey, SocketOptions} from '@devicefarmer/adbkit'
 import type {ConnectStartMessageFields, OwnerMessage} from '../../../types/wire.js'
 import type {
   Adb
@@ -33,10 +32,14 @@ import pushSyrup from '../support/push.js'
 import groupSyrup from './group.js'
 import soloSyrup from './solo.js'
 import urlformatSyrup from './util/urlformat.js'
+import {ConnectServer} from './util/zebrunner-connect-server.js'
+import type {RemoteAdbSocket} from './util/zebrunner-connect-server.js'
 
-interface RemoteAdbConnection extends EventEmitter {
-  remoteAddress?: string
-}
+// Fork (Zebrunner): the addresses of the user kept for the allowlist (the browsers and the API clients of the
+// user who asked for the remote debug while holding the device)
+var MAX_ADDRESSES = 16
+// a refused address is told to the user once in this time (adb retries every few seconds)
+var REFUSAL_NOTICE_INTERVAL = 30000
 
 export default syrup.serial()
   .dependency(adbSyrup)
@@ -56,7 +59,7 @@ export default syrup.serial()
   ) {
     var log = logger.createLogger('device:plugins:connect')
     var plugin = Object.create(null) as ConnectPlugin
-    var activeServer: TcpUsbServer | null = null
+    var activeServer: ConnectServer | null = null
     // The owner's full adb public keys. A signature made with one of them is accepted at once, the
     // way a device accepts a key in its adb_keys, so the adb client reports "connected" instead of
     // falling back to sending its public key and reporting "failed to authenticate". The bridge
@@ -64,6 +67,20 @@ export default syrup.serial()
     // but the current owner's keys, and the bridge stops when the owner leaves, so accepting a
     // signature from it is the same outcome the auth handler below would reach for that owner.
     var knownKeys: ExtendedPublicKey[] = []
+    // Fork (Zebrunner): TLS and the allowlist of the remote debug, lib/util/zebrunner-connect.ts. The addresses
+    // are the ones of the current owner only, they go with the owner (plugin.stop)
+    var settings = zebrunnerConnect.connectSettings()
+    var addresses: string[] = []
+    var refusalNotices = new Map<string, number>()
+
+    log.info(
+      'Remote debug: TLS %s, address allowlist %s%s%s'
+    , settings.tls ? 'on' : 'off (STF_CONNECT_TLS)'
+    , settings.allowlist ? 'on' : 'off (STF_CONNECT_ALLOWLIST)'
+    , settings.allowEntries.length ? ', always allowed: ' + settings.allowEntries.join(' ') : ''
+    , settings.proxyFromEntries.length ?
+        ', the adb relay: ' + settings.proxyFromEntries.join(' ') : ''
+    )
 
     plugin.port = options.connectPort
     plugin.url = urlformat(options.connectUrlPattern, plugin.port)
@@ -77,14 +94,37 @@ export default syrup.serial()
       }
     }
 
+    // Fork (Zebrunner): the addresses of a request of the current owner join the allowlist, the oldest
+    // ones leave it past MAX_ADDRESSES
+    function addAddresses(message: ConnectStartMessageFields) {
+      var requested = message.addresses || []
+      requested.forEach(function(value) {
+        var address = zebrunnerConnect.normalizeAddress(value)
+        if (address) {
+          addresses = addresses.filter(function(known) {
+            return known !== address
+          }).concat(address).slice(-MAX_ADDRESSES)
+        }
+      })
+      if (settings.allowlist && !addresses.length && !settings.allowEntries.length) {
+        log.warn(
+          'Remote debug of "%s" accepts no address: the request had none (MCloud older than the ' +
+          'allowlist?), see STF_CONNECT_ALLOW and STF_CONNECT_ALLOWLIST'
+        , options.serial
+        )
+      }
+    }
+
     // Keys only count when they come for the current owner, so a stale or foreign request can not
     // let anybody else in without going through the auth handler.
+    // Fork (Zebrunner): the same for the addresses of the allowlist
     function setKnownKeys(message: ConnectStartMessageFields | null) {
       return group.get()
         .then(function(currentGroup) {
           if (!message || message.email !== currentGroup.email) {
             return []
           }
+          addAddresses(message)
 
           return Promise.map(message.adbPublicKeys || [], function(publicKey) {
             return Promise.resolve(adb.util.parsePublicKey(publicKey))
@@ -117,6 +157,39 @@ export default syrup.serial()
       }
     }
 
+    // Fork (Zebrunner): the user who holds the device learns that a connection from an address was
+    // refused (the UI shows it next to the adb connect command), adb itself only says it failed
+    function notifyRefusal(address: string) {
+      var now = Date.now()
+      if ((refusalNotices.get(address) || 0) + REFUSAL_NOTICE_INTERVAL > now) {
+        return
+      }
+      refusalNotices.set(address, now)
+      group.get()
+        .then(function(currentGroup) {
+          push.send([
+            solo.channel
+          , wireutil.envelope(new wire.ConnectRefusedMessage(
+              options.serial
+            , address
+            , currentGroup.group
+            ))
+          ])
+        })
+        .catch(grouputil.NoGroupError, function() {
+          return null
+        })
+    }
+
+    // Fork (Zebrunner): what the UI shows about the remote debug next to the command
+    function connectInfo() {
+      return {
+        tls: settings.tls
+      , allowlist: settings.allowlist
+      , addresses: settings.allowlist ? addresses.concat(settings.allowEntries) : []
+      }
+    }
+
     function listen() {
       return new Promise<string>(function(resolve, reject) {
         if (plugin.isRunning()) {
@@ -124,7 +197,10 @@ export default syrup.serial()
           return
         }
 
-        var server = adb.createTcpUsbBridge(options.serial, {
+        // Fork (Zebrunner): the options of the bridge of adbkit, which gets its connections from
+        // ConnectServer: the address is checked and the connection upgraded to TLS first
+        // (lib/units/device/plugins/util/zebrunner-connect-server.ts)
+        var bridgeOptions: SocketOptions = {
           knownPublicKeys: knownKeys
         , auth: function(key) {
             var resolve_!: () => void, reject_!: (err: Error) => void
@@ -196,13 +272,31 @@ export default syrup.serial()
                 router.removeListener(wire.AdbKeysUpdatedMessage, notify)
               })
           }
+        }
+
+        var auth = bridgeOptions.auth!
+        var server = new ConnectServer({
+          settings: settings
+        , bridge: adb.createTcpUsbBridge(options.serial, bridgeOptions)
+        , knownKeys: function() {
+            return knownKeys
+          }
+        , auth: auth
+        , parsePublicKey: function(key) {
+            return adb.util.parsePublicKey(key)
+          }
+        , addresses: function() {
+            return addresses
+          }
+        , onRefused: notifyRefusal
+        , log: log
         })
 
         server.on('listening', function() {
           resolve(plugin.url)
         })
 
-        server.on('connection', function(conn: RemoteAdbConnection) {
+        server.on('connection', function(conn: RemoteAdbSocket) {
           log.info('New remote ADB connection from %s', conn.remoteAddress)
           conn.on('userActivity', function() {
             group.keepalive()
@@ -227,6 +321,8 @@ export default syrup.serial()
 
     plugin.stop = Promise.method(function() {
       knownKeys.length = 0
+      addresses = []
+      refusalNotices.clear()
       if (plugin.isRunning()) {
         activeServer!.close()
         activeServer!.end()
@@ -254,7 +350,7 @@ export default syrup.serial()
           .then(function(url) {
             push.send([
               channel
-            , reply.okay(url)
+            , reply.okay(url, connectInfo())
             ])
 
             // Update DB

@@ -448,6 +448,14 @@ export default function(options: WebsocketOptions) {
         , fingerprint: message.fingerprint
         })
       })
+      // Fork (Zebrunner): the remote debug of a device of the user refused a connection from an
+      // address that is not one of the user (lib/units/device/plugins/connect.ts)
+      .on(wire.ConnectRefusedMessage, function(channel, message) {
+        socket.emit('device.connect.refused', {
+          serial: message.serial
+        , address: message.address
+        })
+      })
       .on(wire.LeaveGroupMessage, function(channel, message) {
         socket.emit('device.change', {
           important: true
@@ -1201,11 +1209,12 @@ export default function(options: WebsocketOptions) {
               return []
             })
             .then(function(adbPublicKeys) {
+              // Fork (Zebrunner): the address of this browser joins the allowlist of the remote debug
               push.send([
                 channel
               , wireutil.transaction(
                   responseChannel
-                , new wire.ConnectStartMessage(user.email, adbPublicKeys)
+                , new wire.ConnectStartMessage(user.email, adbPublicKeys, [user.ip])
                 )
               ])
             })
