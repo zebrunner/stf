@@ -422,9 +422,15 @@ export function deviceBinding(
 // The screen ticket: stf-api gives it to stf-proxy with a screen it allows (GET
 // /zebrunner/screen-auth), stf-proxy passes it to the node in SCREEN_TICKET_HEADER and the
 // WebSocket of the screen on the node takes only a valid one, so the screen port of a device is no
-// screen for the other hosts of its network. v1.<expiry, unix seconds>.<hex HMAC-SHA256(key = raw
-// sha256(node token), screen|v1|<serial>|<port>|<expiry>)>: stf-api has the hash of the token, the
-// node the token
+// screen for the other hosts of its network. The key of its HMAC-SHA256 is the raw sha256 of the
+// node token: stf-api has the hash of the token, the node the token.
+// v2.<expiry, unix seconds>.<nonce, 32 hex>.<o|a><sha256 hex of the email of the user>.<hex MAC of
+// screen|v2|<serial>|<port>|<expiry>|<nonce>|<o|a><hash>>: the device unit takes it once (the nonce),
+// until its expiry (SCREEN_TICKET_TTL_SECONDS), for a user who is the owner of the device then (o),
+// or for an admin of STF (a); a ticket made for a user is no screen once another one uses the device.
+// It is not bound to the address of the browser: the node sees stf-proxy, never the browser.
+// v1.<expiry>.<hex MAC of screen|v1|<serial>|<port>|<expiry>> (60 s, reusable, any user) is made and
+// taken only with STF_SCREEN_TICKET_V1=true, for a head or nodes of an earlier version
 export const SCREEN_TICKET_HEADER = 'x-mcloud-screen-ticket'
 
 // Fork (Zebrunner): GET /nodes/self names the node of the token in NODE_LABEL_HEADER too, so the
@@ -432,32 +438,115 @@ export const SCREEN_TICKET_HEADER = 'x-mcloud-screen-ticket'
 // headers of an auth answer, not its body): mcloud-mdm acts only on the devices bound to that node
 // (MDM_ENFORCE_NODE_BINDING of mcloud)
 export const NODE_LABEL_HEADER = 'x-mcloud-node'
-export const SCREEN_TICKET_TTL_SECONDS = 60
-const SCREEN_TICKET = /^v1\.([0-9]{1,12})\.([0-9a-f]{64})$/
+export const SCREEN_TICKET_TTL_SECONDS = 30
+// how far the clock of a node may be behind the one of the head
+export const SCREEN_TICKET_SKEW_SECONDS = 30
+const V1_TICKET_TTL_SECONDS = 60
+export const SCREEN_TICKET_V1 = 'STF_SCREEN_TICKET_V1'
+const SCREEN_TICKET_1 = /^v1\.([0-9]{1,12})\.([0-9a-f]{64})$/
+const SCREEN_TICKET_2 = /^v2\.([0-9]{1,12})\.([0-9a-f]{32})\.([oa][0-9a-f]{64})\.([0-9a-f]{64})$/
+// the nonces of the tickets a device unit took, until their expiry; a ticket beyond it is refused
+const MAX_USED_TICKETS = 10000
+const usedTickets = new Map<string, number>()
 
-function screenTicketMac(key: Buffer, serial: string, port: number, expiry: number): string {
-  return crypto.createHmac('sha256', key)
-    .update(`screen|v1|${serial}|${port}|${expiry}`)
-    .digest('hex')
+function v1Tickets(): boolean {
+  return process.env[SCREEN_TICKET_V1] === 'true'
 }
 
-// screenTicket <tokenHash> <serial> <port> [now, ms]: the ticket of the screen for the node of the
-// hash, null without a valid hash
+function screenTicketMac(key: Buffer, message: string): string {
+  return crypto.createHmac('sha256', key).update(message).digest('hex')
+}
+
+// The user a screen ticket is for: the owner of the device, or an admin of STF who does not use it
+export interface ScreenUser {
+  email: string
+  admin: boolean
+}
+
+// screenTicket <tokenHash> <serial> <port> <user> [now, ms] [v1]: the ticket of the screen for the
+// node of the hash and the user, null without a valid hash or a user
 export function screenTicket(
   tokenHash: unknown
 , serial: string
 , port: number
+, user: ScreenUser | null
 , now: number = Date.now()
+, v1: boolean = v1Tickets()
 ): string | null {
   if (typeof tokenHash !== 'string' || !HASH.test(tokenHash)) {
     return null
   }
+  const key = Buffer.from(tokenHash, 'hex')
+  if (v1) {
+    const expiry = Math.floor(now / 1000) + V1_TICKET_TTL_SECONDS
+    return `v1.${expiry}.${screenTicketMac(key, `screen|v1|${serial}|${port}|${expiry}`)}`
+  }
+  if (!user || typeof user.email !== 'string' || !user.email) {
+    return null
+  }
   const expiry = Math.floor(now / 1000) + SCREEN_TICKET_TTL_SECONDS
-  return `v1.${expiry}.${screenTicketMac(Buffer.from(tokenHash, 'hex'), serial, port, expiry)}`
+  const nonce = crypto.randomBytes(16).toString('hex')
+  const subject = (user.admin ? 'a' : 'o') + sha256(user.email)
+  const mac = screenTicketMac(key, `screen|v2|${serial}|${port}|${expiry}|${nonce}|${subject}`)
+  return `v2.${expiry}.${nonce}.${subject}.${mac}`
+}
+
+// What a valid screen ticket says
+export interface ScreenTicketClaims {
+  version: 1 | 2
+  expiry: number
+  // v2 only
+  nonce: string | null
+  admin: boolean
+  userHash: string | null
+}
+
+// readScreenTicket <token> <ticket> <serial> <port> [now, ms] [v1]: the claims of a ticket STF made
+// for the screen with the hash of the node token that has not expired, null for any other
+export function readScreenTicket(
+  token: unknown
+, ticket: unknown
+, serial: string
+, port: number
+, now: number = Date.now()
+, v1: boolean = v1Tickets()
+): ScreenTicketClaims | null {
+  if (typeof token !== 'string' || !tokenLabel(token) || typeof ticket !== 'string') {
+    return null
+  }
+  const key = crypto.createHash('sha256').update(token).digest()
+  const seconds = now / 1000
+  const v2 = SCREEN_TICKET_2.exec(ticket)
+  if (v2) {
+    const expiry = Number(v2[1])
+    const message = `screen|v2|${serial}|${port}|${expiry}|${v2[2]}|${v2[3]}`
+    if (expiry < seconds ||
+      expiry > seconds + SCREEN_TICKET_TTL_SECONDS + SCREEN_TICKET_SKEW_SECONDS ||
+      !sameHash(screenTicketMac(key, message), v2[4])) {
+      return null
+    }
+    return {
+      version: 2
+    , expiry: expiry
+    , nonce: v2[2]!
+    , admin: v2[3]!.startsWith('a')
+    , userHash: v2[3]!.slice(1)
+    }
+  }
+  const legacy = v1 ? SCREEN_TICKET_1.exec(ticket) : null
+  if (legacy) {
+    const expiry = Number(legacy[1])
+    if (expiry < seconds || expiry > seconds + 2 * V1_TICKET_TTL_SECONDS ||
+      !sameHash(screenTicketMac(key, `screen|v1|${serial}|${port}|${expiry}`), legacy[2])) {
+      return null
+    }
+    return {version: 1, expiry: expiry, nonce: null, admin: false, userHash: null}
+  }
+  return null
 }
 
 // verifyScreenTicket <token> <ticket> <serial> <port> [now, ms]: whether the ticket was made for
-// the screen by STF with the hash of the node token and has not expired
+// the screen by STF with the hash of the node token and has not expired (not whether it was used)
 export function verifyScreenTicket(
   token: unknown
 , ticket: unknown
@@ -465,20 +554,23 @@ export function verifyScreenTicket(
 , port: number
 , now: number = Date.now()
 ): boolean {
-  if (typeof token !== 'string' || !tokenLabel(token) || typeof ticket !== 'string') {
-    return false
-  }
-  const match = SCREEN_TICKET.exec(ticket)
-  if (!match) {
-    return false
-  }
-  const expiry = Number(match[1])
+  return readScreenTicket(token, ticket, serial, port, now) !== null
+}
+
+// takeTicket <nonce> <expiry> [now, ms]: false for a nonce taken before (or more of them than
+// MAX_USED_TICKETS unexpired), else true, the nonce kept until its expiry
+function takeTicket(nonce: string, expiry: number, now: number): boolean {
   const seconds = now / 1000
-  if (expiry < seconds || expiry > seconds + 2 * SCREEN_TICKET_TTL_SECONDS) {
+  usedTickets.forEach(function(until, used) {
+    if (until < seconds) {
+      usedTickets.delete(used)
+    }
+  })
+  if (usedTickets.has(nonce) || usedTickets.size >= MAX_USED_TICKETS) {
     return false
   }
-  const key = crypto.createHash('sha256').update(token).digest()
-  return sameHash(screenTicketMac(key, serial, port, expiry), match[2])
+  usedTickets.set(nonce, expiry)
+  return true
 }
 
 function isLoopback(address: unknown): boolean {
@@ -495,22 +587,97 @@ export interface ScreenClient {
 // whose browsers connect to the screen ports themselves (docker-compose.yaml), never for MCloud
 export const SCREEN_WITHOUT_TICKET = 'STF_SCREEN_WITHOUT_TICKET'
 
-// screenClientAllowed <request> <token> <serial> <port> [now, ms] [open]: whether the WebSocket of
-// the screen of a device unit takes the request: a valid screen ticket from stf-proxy, or a client
-// of the container itself (the broadcast of the screen, entrypoint.sh of mcloud-device). Without a
-// node token no other client is taken, unless the screens are open (STF_SCREEN_WITHOUT_TICKET)
+// screenClientRefusal <request> <token> <serial> <port> <owner> [now, ms] [open]: null when the
+// WebSocket of the screen of a device unit takes the request, else the reason (for the log): a valid
+// screen ticket from stf-proxy, not used before, for the owner of the device (the email of its
+// current group, null without one) or an admin; or a client of the container itself (the broadcast
+// of the screen, entrypoint.sh of mcloud-device). Without a node token no other client is taken,
+// unless the screens are open (STF_SCREEN_WITHOUT_TICKET). A ticket it takes is used up
+export function screenClientRefusal(
+  req: ScreenClient
+, token: unknown
+, serial: string
+, port: number
+, owner: string | null
+, now: number = Date.now()
+, open: boolean = process.env[SCREEN_WITHOUT_TICKET] === 'true'
+): string | null {
+  if (open || isLoopback(req.socket.remoteAddress)) {
+    return null
+  }
+  const claims = readScreenTicket(token, req.headers[SCREEN_TICKET_HEADER], serial, port, now)
+  if (!claims) {
+    return 'no valid screen ticket'
+  }
+  if (claims.version === 1) {
+    return null
+  }
+  if (!claims.admin && (!owner || sha256(owner) !== claims.userHash)) {
+    return 'the screen ticket is for a user who does not use the device now'
+  }
+  if (!takeTicket(claims.nonce!, claims.expiry, now)) {
+    return 'the screen ticket was used before'
+  }
+  return null
+}
+
+// screenClientAllowed: whether screenClientRefusal takes the request (and uses up its ticket)
 export function screenClientAllowed(
   req: ScreenClient
 , token: unknown
 , serial: string
 , port: number
+, owner: string | null
 , now: number = Date.now()
 , open: boolean = process.env[SCREEN_WITHOUT_TICKET] === 'true'
 ): boolean {
-  if (open || isLoopback(req.socket.remoteAddress)) {
-    return true
+  return screenClientRefusal(req, token, serial, port, owner, now, open) === null
+}
+
+// The group plugin of a device unit, its current owner
+interface OwnedDevice {
+  get(): PromiseLike<{email: string}>
+}
+
+// screenVerifier <serial> <port> <group> <warn>: the verifyClient of the screen WebSocket of a device
+// unit (ws): screenClientRefusal with the node token of the unit (STF_NODE_TOKEN) and the owner of
+// the device now (none when the group plugin has no group); a refusal is logged with its reason,
+// answered 401
+export function screenVerifier(
+  serial: string
+, port: number
+, group: OwnedDevice
+, warn: (format: string, ...args: unknown[]) => void
+) {
+  return function(
+    info: {req: ScreenClient}
+  , done: (result: boolean, code?: number) => void
+  ) {
+    new Promise<{email: string}>(function(resolve) {
+      resolve(group.get())
+    }).then(
+      function(owner) {
+        return owner && typeof owner.email === 'string' ? owner.email : null
+      }
+    , function() {
+        return null
+      }
+    ).then(function(owner) {
+      const refusal = screenClientRefusal(
+        info.req
+      , process.env.STF_NODE_TOKEN
+      , serial
+      , port
+      , owner
+      )
+      if (refusal) {
+        warn('Refused the screen to %s: %s', info.req.socket.remoteAddress, refusal)
+        done(false, 401)
+        return
+      }
+      done(true)
+    })
   }
-  return verifyScreenTicket(token, req.headers[SCREEN_TICKET_HEADER], serial, port, now)
 }
 
 // screenClientOfUser <request>: whether a client of the screen WebSocket is the screen of a user (a
@@ -556,6 +723,8 @@ export default {
 , NODE_LABEL_HEADER
 , RESERVED_LABELS
 , SCREEN_TICKET_HEADER
+, SCREEN_TICKET_SKEW_SECONDS
+, SCREEN_TICKET_V1
 , SCREEN_WITHOUT_TICKET
 , SCREEN_TICKET_TTL_SECONDS
 , WG_PERSISTENT_KEEPALIVE
@@ -576,8 +745,11 @@ export default {
 , sameAddress
 , sameHash
 , sameSecret
+, readScreenTicket
 , screenClientAllowed
 , screenClientOfUser
+, screenClientRefusal
+, screenVerifier
 , screenTicket
 , sha256
 , tokenLabel

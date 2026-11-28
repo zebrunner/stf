@@ -517,7 +517,15 @@ function getScreenAuth(req: Request, res: Response) {
       )
       return res.status(403).end()
     }
-    var ticket = zebrunnerNodes.screenTicket(node!.tokenHash, target!.serial, target!.port)
+    // Fork (Zebrunner): the ticket is for this user, once (lib/util/zebrunner-nodes.ts): the device
+    // unit takes it for the owner of the device then, or for an admin who does not use it
+    var owner = Boolean(device!.owner && device!.owner.email === user.email)
+    var ticket = zebrunnerNodes.screenTicket(
+      node!.tokenHash
+    , target!.serial
+    , target!.port
+    , {email: user.email, admin: !owner}
+    )
     if (!ticket) {
       log.error(
         'Refused the screen of %s: node "%s" has no token hash', target!.serial, node!.label
