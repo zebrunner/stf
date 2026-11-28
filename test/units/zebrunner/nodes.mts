@@ -647,27 +647,20 @@ describe('zebrunner: nodes', function() {
       expect(refusal(client(ticketAt(Date.now(), 7404, ADMIN)), null)).to.equal(null)
     })
 
-    it('should take a v1 ticket with STF_SCREEN_TICKET_V1=true only', function() {
+    it('should make a v1 ticket with STF_SCREEN_TICKET_V1=true only, and take it', function() {
       var v1 = zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, null, NOW, true)!
       expect(v1).to.match(/^v1\.[0-9]+\.[0-9a-f]{64}$/)
       expect(zebrunnerNodes.readScreenTicket(TOKEN, v1, 'serial1', 7404, NOW, false)).to.equal(null)
-      expect(zebrunnerNodes.readScreenTicket(TOKEN, v1, 'serial1', 7404, NOW, true))
+      expect(zebrunnerNodes.readScreenTicket(TOKEN, v1, 'serial1', 7404, NOW))
         .to.include({version: 1})
-      expect(zebrunnerNodes.readScreenTicket(TOKEN, v1, 'serial1', 7405, NOW, true)).to.equal(null)
+      expect(zebrunnerNodes.readScreenTicket(TOKEN, v1, 'serial1', 7405, NOW)).to.equal(null)
       var env = process.env[zebrunnerNodes.SCREEN_TICKET_V1]
       try {
         delete process.env[zebrunnerNodes.SCREEN_TICKET_V1]
+        expect(zebrunnerNodes.v1Tickets()).to.equal(false)
         expect(zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, OWNER)).to.match(/^v2\./)
-        expect(refusal(client(zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, null, Date.now()
-        , true)!))).to.equal('no valid screen ticket')
         process.env[zebrunnerNodes.SCREEN_TICKET_V1] = 'true'
         expect(zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, OWNER)).to.match(/^v1\./)
-        var legacy = client(zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, null)!)
-        // reusable and for any user, as before
-        expect(refusal(legacy, null)).to.equal(null)
-        expect(refusal(legacy, null)).to.equal(null)
-        // a v2 ticket is taken as well
-        expect(refusal(client(ticketAt(Date.now())))).to.equal(null)
       }
       finally {
         if (typeof env === 'undefined') {
@@ -677,6 +670,11 @@ describe('zebrunner: nodes', function() {
           process.env[zebrunnerNodes.SCREEN_TICKET_V1] = env
         }
       }
+      // the device units take a v1 ticket of an earlier head: reusable and for any user, as before
+      var v1Now = zebrunnerNodes.screenTicket(HASH, 'serial1', 7404, null, Date.now(), true)!
+      var legacy = client(v1Now)
+      expect(refusal(legacy, null)).to.equal(null)
+      expect(refusal(legacy, null)).to.equal(null)
     })
 
     it('should open the screen to the ticket of STF and the container itself only', function() {
