@@ -429,8 +429,9 @@ export function deviceBinding(
 // until its expiry (SCREEN_TICKET_TTL_SECONDS), for a user who is the owner of the device then (o),
 // or for an admin of STF (a); a ticket made for a user is no screen once another one uses the device.
 // It is not bound to the address of the browser: the node sees stf-proxy, never the browser.
-// v1.<expiry>.<hex MAC of screen|v1|<serial>|<port>|<expiry>> (60 s, reusable, any user) is made and
-// taken only with STF_SCREEN_TICKET_V1=true, for a head or nodes of an earlier version
+// v1.<expiry>.<hex MAC of screen|v1|<serial>|<port>|<expiry>> (60 s, reusable, any user): the API unit
+// makes it only with STF_SCREEN_TICKET_V1=true, for the nodes of an earlier version; the device units
+// still take it, as only the head makes tickets: without the variable there is no v1 ticket to take
 export const SCREEN_TICKET_HEADER = 'x-mcloud-screen-ticket'
 
 // Fork (Zebrunner): GET /nodes/self names the node of the token in NODE_LABEL_HEADER too, so the
@@ -442,6 +443,7 @@ export const SCREEN_TICKET_TTL_SECONDS = 30
 // how far the clock of a node may be behind the one of the head
 export const SCREEN_TICKET_SKEW_SECONDS = 30
 const V1_TICKET_TTL_SECONDS = 60
+// the API unit makes v1 tickets, for the nodes of an earlier version
 export const SCREEN_TICKET_V1 = 'STF_SCREEN_TICKET_V1'
 const SCREEN_TICKET_1 = /^v1\.([0-9]{1,12})\.([0-9a-f]{64})$/
 const SCREEN_TICKET_2 = /^v2\.([0-9]{1,12})\.([0-9a-f]{32})\.([oa][0-9a-f]{64})\.([0-9a-f]{64})$/
@@ -449,7 +451,7 @@ const SCREEN_TICKET_2 = /^v2\.([0-9]{1,12})\.([0-9a-f]{32})\.([oa][0-9a-f]{64})\
 const MAX_USED_TICKETS = 10000
 const usedTickets = new Map<string, number>()
 
-function v1Tickets(): boolean {
+export function v1Tickets(): boolean {
   return process.env[SCREEN_TICKET_V1] === 'true'
 }
 
@@ -502,14 +504,15 @@ export interface ScreenTicketClaims {
 }
 
 // readScreenTicket <token> <ticket> <serial> <port> [now, ms] [v1]: the claims of a ticket STF made
-// for the screen with the hash of the node token that has not expired, null for any other
+// for the screen with the hash of the node token that has not expired, null for any other (and for
+// a v1 one without v1)
 export function readScreenTicket(
   token: unknown
 , ticket: unknown
 , serial: string
 , port: number
 , now: number = Date.now()
-, v1: boolean = v1Tickets()
+, v1: boolean = true
 ): ScreenTicketClaims | null {
   if (typeof token !== 'string' || !tokenLabel(token) || typeof ticket !== 'string') {
     return null
@@ -753,6 +756,7 @@ export default {
 , screenTicket
 , sha256
 , tokenLabel
+, v1Tickets
 , verifyNodeProof
 , verifyScreenTicket
 , wireguardSettings

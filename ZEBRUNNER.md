@@ -124,7 +124,7 @@ The variables the fork adds or the Zebrunner deployment relies on, the other opt
 | `STF_STORAGE_TOKEN` | | The token of the server units (`variables.env` of mcloud, `./zebrunner.sh setup` generates it): the triproxies and the storage units authenticate with it to the internal node routes of the API unit, the storage units accept it in `x-stf-internal-token`. It turns the protection of the storage on, the Zebrunner deployments must set it, see [Storage](#storage). Never given to a device host |
 | `STF_NODES_API_URL` | | Base URL of the API unit (`http://stf-api:3000` in mcloud) for the triproxies and the storage units: the triproxies read the CURVE keys of the enrolled nodes from it, the storage units check node tokens with it. Needs `STF_STORAGE_TOKEN` |
 | `STF_NODE_TOKEN` | | The node token of the enrolled node (`mcn1.<label>.<secret>`) for its device containers, required: the provider and the `ios-device` unit prove the registration of their devices with it and send it to the storage (`x-stf-internal-token`) |
-| `STF_SCREEN_TICKET_V1` | | `true` for a mixed version of the head and the nodes only: the API unit makes the screen tickets of earlier nodes (`v1`, 60 s, reusable), the device units take those of an earlier head too; off, both use the single-use `v2` tickets, see [Screens](#screens) |
+| `STF_SCREEN_TICKET_V1` | | `true` for the API unit while some nodes run an earlier version only: it makes the screen tickets of the earlier nodes (`v1`, 60 s, reusable, for any user) instead of the single-use `v2` ones, see [Screens](#screens) |
 | `MCLOUD_TLS_PIN` | | Device units (provider, `ios-device`): the pin of the TLS key of MCloud (base64 of the SHA-256 of the DER SubjectPublicKeyInfo of its certificate, as `curl --pinnedpubkey sha256//<pin>` takes it; several separated by `;` or `,`, with or without `sha256//`), the `pin` of the join string of mcloud-agent. With it the requests with the node token to the storage go only to a server that proves one of these keys in the TLS handshake, whatever its chain, its name and `NODE_TLS_REJECT_UNAUTHORIZED`; an invalid value refuses them. Without it they verify the certificate as before, see [Storage](#storage) |
 | `STF_API_NODES_STF_URL`, `STF_API_NODES_CONNECT_SUB`, `STF_API_NODES_CONNECT_PUSH`, `STF_API_NODES_CONNECT_APP_DEALER`, `STF_API_NODES_CONNECT_DEV_DEALER` | `STF_URL` (the URL) | `--nodes-stf-url`, `--nodes-connect-*` of the API unit: what `POST /api/v1/nodes/enroll` gives a node, the public URL of STF and the triproxy endpoints the nodes reach (`tcp://<AGENTS_ADDRESS>:7250`, `:7270`, `:7160`, `:7260` in mcloud; a node uses the first two only, the triproxies refuse the keys of the nodes on the dealers). Without them the invites and enrollments fail (logged) |
 | `STF_API_NODES_WG_ENDPOINT`, `STF_API_NODES_WG_PUBLIC_KEY`, `STF_API_NODES_WG_SERVER_ADDRESS`, `STF_API_NODES_WG_NETWORK` | | `--nodes-wg-endpoint` (`<host>:<port>`, the public UDP endpoint of the head), `--nodes-wg-public-key` (the WireGuard public key of the head), `--nodes-wg-server-address` (the WireGuard address of the head, a host of the network) and `--nodes-wg-network` (IPv4 CIDR, /8 to /30, e.g. `10.234.0.0/24`) of the API unit: the opt-in WireGuard tunnel of the nodes, see [WireGuard tunnel](#wireguard-tunnel). All of them or none: without them the tunnel is off and nothing changes, a part of them or an invalid one stops the unit at the start |
@@ -459,12 +459,11 @@ device units close every screen socket but the loopback ones when the user leave
 kick), so a screen never outlives the use it was opened for.
 
 The tickets of earlier versions were `v1.<expiry>.<hex HMAC(..., screen|v1|<serial>|<port>|<expiry>)>`: valid for
-60 seconds, reusable and for any user. The head and the nodes take and make only `v2` ones, so update the head (stf-api)
-and the device images of the nodes together. For a mixed version (an earlier head or earlier nodes) set
-`STF_SCREEN_TICKET_V1=true` for the units of this version: the API unit makes `v1` tickets then (for the earlier
-nodes), the device units take the `v1` tickets (of an earlier head, or of this head with the variable) and the `v2`
-ones. Remove it once both run this version:
-`v1` tickets can be replayed within their minute.
+60 seconds, reusable and for any user. The API unit makes only `v2` tickets, which the device units of earlier
+versions refuse: update the head and the device images of the nodes together. Until every node runs this version,
+`STF_SCREEN_TICKET_V1=true` for the API unit makes it make `v1` tickets again (logged once as a warning); the device
+units of this version still take a `v1` ticket (only the head makes tickets: without the variable there is none).
+Remove it once every node is updated: a `v1` ticket can be used again within its minute.
 
 A standalone STF whose browsers open the screen ports of the provider themselves, with no proxy to pass a ticket
 (`docker-compose.yaml`), sets `STF_SCREEN_WITHOUT_TICKET=true` for the provider: its screens are open to any host that
