@@ -47,6 +47,8 @@ export type ApiParams = {
   scope?: SwaggerParam<string | undefined>
   // Fork (Zebrunner): the lifetime of a new access token, seconds
   ttl?: SwaggerParam<number | undefined>
+  // Fork (Zebrunner): the body of remoteConnect, the addresses the remote debug accepts
+  options?: SwaggerParam<{addresses?: unknown} | undefined>
 }
 
 export interface SwaggerContext {

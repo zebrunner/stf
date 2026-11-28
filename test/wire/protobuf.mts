@@ -147,6 +147,7 @@ var pbjs5MessageType: Record<string, number> = {
 , TouchPathIosMessage: 128
 , IosDeviceScreenMessage: 129
 , DevicePortsMessage: 130
+, ConnectRefusedMessage: 131
 }
 
 var pbjs5Encodings = [

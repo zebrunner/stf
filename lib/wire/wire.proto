@@ -100,6 +100,7 @@ enum MessageType {
   TouchPathIosMessage            = 128;
   IosDeviceScreenMessage         = 129;
   DevicePortsMessage             = 130;
+  ConnectRefusedMessage          = 131;
   reserved 20, 83 to 85, 97, 100 to 112, 115, 117 to 119, 122 to 125;
   GroupUserChangeMessage     = 1200;
   DeviceGroupChangeMessage   = 1201;
@@ -701,6 +702,8 @@ message ScreenCaptureMessage {
 message ConnectStartMessage {
   optional string email = 1;
   repeated string adbPublicKeys = 2;
+  // Fork (Zebrunner): the addresses of the user the remote debug accepts (the client of the request)
+  repeated string addresses = 3;
 }
 
 message ConnectStopMessage {
@@ -898,6 +901,14 @@ message DevicePortsMessage {
   optional string node = 4;
   optional string nodeProof = 5;
   optional string providerHost = 6;
+}
+
+// A remote debug connection from an address the allowlist does not have (plugins/connect of the
+// device unit), told to the user who holds the device (group: the channel of the owner)
+message ConnectRefusedMessage {
+  required string serial = 1;
+  required string address = 2;
+  optional string group = 3;
 }
 
 // The network of an iOS device from its system log (plugins/info of the ios-device unit): the
