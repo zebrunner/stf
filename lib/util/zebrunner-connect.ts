@@ -79,18 +79,35 @@ export function connectSettings(env: NodeJS.ProcessEnv = process.env): ConnectSe
   }
 }
 
-// normalizeAddress <address>: an IP address in one form (an IPv4-mapped IPv6 address as IPv4, lower case), '' for
-// anything else
+// normalizeAddress <address>: an IP address in one form, '' for anything else: an IPv6 address in its shortest
+// lower-case form (RFC 5952, as the WHATWG URL writes it), an IPv4-mapped IPv6 address in any spelling as IPv4; the
+// addresses of the user and of a connection are compared as these strings
 export function normalizeAddress(address: unknown): string {
   if (typeof address !== 'string') {
     return ''
   }
   var text = address.trim().toLowerCase().replace(/^\[(.*)\]$/, '$1')
-  var mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(text)
-  if (mapped) {
-    text = mapped[1]!
+  var family = net.isIP(text)
+  if (family === 4) {
+    return text
   }
-  return net.isIP(text) ? text : ''
+  if (family !== 6) {
+    return ''
+  }
+  var canonical: string
+  try {
+    canonical = new URL('http://[' + text + ']/').hostname.replace(/^\[(.*)\]$/, '$1')
+  }
+  catch {
+    return ''
+  }
+  var mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(canonical)
+  if (mapped) {
+    var high = parseInt(mapped[1]!, 16)
+    var low = parseInt(mapped[2]!, 16)
+    return [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.')
+  }
+  return canonical
 }
 
 // inList <list> <address>: the (normalized) address is in the networks

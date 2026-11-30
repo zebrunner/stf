@@ -300,6 +300,12 @@ describe('zebrunner: remote debug, the helpers', function() {
   it('normalizes the addresses and checks the allowlist', function() {
     expect(zc.normalizeAddress('::ffff:203.0.113.7')).to.equal('203.0.113.7')
     expect(zc.normalizeAddress('[2001:DB8::1]')).to.equal('2001:db8::1')
+    // one form for every spelling: the zeros of PROXY v2, leading zeros, the mapped IPv4 in hex
+    expect(zc.normalizeAddress('2001:db8:0:0:0:0:0:1')).to.equal('2001:db8::1')
+    expect(zc.normalizeAddress('2001:0db8::0001')).to.equal('2001:db8::1')
+    expect(zc.normalizeAddress('0:0:0:0:0:ffff:cb00:7107')).to.equal('203.0.113.7')
+    expect(zc.normalizeAddress('::FFFF:CB00:7107')).to.equal('203.0.113.7')
+    expect(zc.normalizeAddress('fe80::1%eth0')).to.equal('')
     expect(zc.normalizeAddress('example.com')).to.equal('')
     expect(zc.normalizeAddress(null)).to.equal('')
     var settings = zc.connectSettings({STF_CONNECT_ALLOW: '10.0.0.0/8'})
@@ -335,6 +341,25 @@ describe('zebrunner: remote debug, the helpers', function() {
     , length: 28
     })
     expect(zc.parseProxyHeader(v2.subarray(0, 20)).state).to.equal('incomplete')
+    // TCP over IPv6: the address in the form of the allowlist, a mapped IPv4 address (a dual-stack relay) as IPv4
+    var v2v6 = function(source: number[]) {
+      var addresses = Buffer.alloc(36)
+      source.forEach(function(group, i) {
+        addresses.writeUInt16BE(group, i * 2)
+      })
+      return Buffer.concat([
+        Buffer.from('0d0a0d0a000d0a515549540a', 'hex')
+      , Buffer.from([0x21, 0x21, 0, 36])
+      , addresses
+      ])
+    }
+    expect(zc.parseProxyHeader(v2v6([0x2001, 0xdb8, 0, 0, 0, 0, 0, 1]))).to.deep.equal({
+      state: 'ok'
+    , address: '2001:db8::1'
+    , length: 52
+    })
+    expect(zc.parseProxyHeader(v2v6([0, 0, 0, 0, 0, 0xffff, 0xcb00, 0x7107])))
+      .to.include({state: 'ok', address: '203.0.113.7'})
     var local = Buffer.from(v2)
     local[12] = 0x20
     expect(zc.parseProxyHeader(local).state).to.equal('invalid')

@@ -40,6 +40,10 @@ import type {RemoteAdbSocket} from './util/zebrunner-connect-server.js'
 var MAX_ADDRESSES = 16
 // a refused address is told to the user once in this time (adb retries every few seconds)
 var REFUSAL_NOTICE_INTERVAL = 30000
+// the notices of refusals in an interval and the addresses remembered for it: an unknown peer (any address of an
+// IPv6 network) neither floods the owner nor grows the memory of the unit
+var REFUSAL_NOTICES_PER_INTERVAL = 10
+var REFUSAL_NOTICES_MAX = 256
 
 export default syrup.serial()
   .dependency(adbSyrup)
@@ -72,6 +76,7 @@ export default syrup.serial()
     var settings = zebrunnerConnect.connectSettings()
     var addresses: string[] = []
     var refusalNotices = new Map<string, number>()
+    var noticeWindow = {start: 0, count: 0}
 
     log.info(
       'Remote debug: TLS %s, address allowlist %s%s%s'
@@ -163,6 +168,23 @@ export default syrup.serial()
       var now = Date.now()
       if ((refusalNotices.get(address) || 0) + REFUSAL_NOTICE_INTERVAL > now) {
         return
+      }
+      if (now - noticeWindow.start >= REFUSAL_NOTICE_INTERVAL) {
+        noticeWindow = {start: now, count: 0}
+      }
+      if (noticeWindow.count >= REFUSAL_NOTICES_PER_INTERVAL) {
+        return
+      }
+      noticeWindow.count += 1
+      if (refusalNotices.size >= REFUSAL_NOTICES_MAX) {
+        refusalNotices.forEach(function(time, known) {
+          if (time + REFUSAL_NOTICE_INTERVAL <= now) {
+            refusalNotices.delete(known)
+          }
+        })
+        if (refusalNotices.size >= REFUSAL_NOTICES_MAX) {
+          refusalNotices.clear()
+        }
       }
       refusalNotices.set(address, now)
       group.get()
