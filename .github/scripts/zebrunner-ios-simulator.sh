@@ -21,16 +21,20 @@ note() {
   echo "=== $* ===" >&2
 }
 
-# runtime <major>: the identifier of the newest installed iOS runtime of that major version
+# runtime <major>: the identifier of the newest installed iOS runtime of that major version, of the ones with an
+# iPhone other than the iPhone Duo when there is one: some images of Xcode 27.1 also have a runtime of the same version
+# for the Duo only (iOS-27-2-iPhone19-4), on which the runner of WDA never starts (see iphone)
 runtime() {
   xcrun simctl list runtimes -j | node -e "
     let d = ''
     process.stdin.on('data', (c) => { d += c })
     process.stdin.on('end', () => {
-      const found = JSON.parse(d).runtimes
+      const all = JSON.parse(d).runtimes
         .filter((r) => r.platform === 'iOS' && r.isAvailable && r.version.split('.')[0] === '$1')
         .sort((a, b) => a.version.localeCompare(b.version, undefined, {numeric: true}))
-        .pop()
+      const phones = all.filter((r) => (r.supportedDeviceTypes || [])
+        .some((t) => t.productFamily === 'iPhone' && !/[.]iPhone-Duo/.test(t.identifier)))
+      const found = (phones.length ? phones : all).pop()
       process.stdout.write(found ? found.identifier : '')
     })"
 }
