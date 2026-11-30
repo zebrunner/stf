@@ -521,7 +521,7 @@ grid (4446) and stf-proxy (`STF_PORT`) on it. The ports of the devices must not 
   several processors (`stf local` runs two) the registration and the ready message of a device can reach different
   ones, the second one waits up to 10 s for the binding the first one writes.
 - A host name address can resolve to a forbidden address; only the literal is checked.
-- The TLS pin (`MCLOUD_TLS_PIN`) covers the requests of the device units to the storage; Appium of a node calls `STF_API_URL` with the node token on its own (zebrunner/appium), without the pin.
+- The TLS pin (`MCLOUD_TLS_PIN`) covers the requests of the device units to the storage; Appium of a node calls `STF_API_URL` with the node token on its own: zebrunner/appium#525 applies the same pin there (mcloud-agent passes it, zebrunner/mcloud-agent#569), an earlier Appium image calls it without the pin.
 
 ## Development
 
