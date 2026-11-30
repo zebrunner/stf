@@ -337,6 +337,13 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
           )
         })
     })
+    // Fork (Zebrunner): a remote debug connection the allowlist refused goes to the owner of the
+    // device (its group channel), as an unknown adb key does
+    .on(wire.ConnectRefusedMessage, function(channel, message, data) {
+      if (message.group) {
+        appDealer.send([message.group, data])
+      }
+    })
     .on(wire.ConnectStartedMessage, function(channel, message, data) {
       dbapi.setDeviceConnectUrl(message.serial, message.url)
       appDealer.send([channel, data])
