@@ -31,11 +31,12 @@
 *
 * ZAP checks a connection once, at its handshake: libzmq has no way to end the connection of one
 * peer of a bound socket. So when a new set of keys refuses a node key that ZAP let in on a PUB or
-* PULL socket of this process, the triproxy unbinds and binds again its tcp endpoints of these
-* sockets: libzmq ends every connection it accepted there, the clients connect again at once
-* (ZMQ_RECONNECT_IVL) and ZAP refuses the revoked key. A node that is revoked or enrolled again (its
-* old key retired) loses its open sessions within KEYS_INTERVAL; the other clients reconnect within
-* a moment (the messages in flight on these sockets are lost then).
+* PULL socket of this process, the triproxy ends gracefully and its supervisor (the restart policy of
+* docker) starts it again: every connection ends, the clients connect again (ZMQ_RECONNECT_IVL) and
+* ZAP refuses the revoked key. A node that is revoked or enrolled again (its old key retired) loses
+* its open sessions within KEYS_INTERVAL; the other clients reconnect within a moment (the messages
+* in flight on these sockets are lost then). An unbind and a bind of the endpoints instead aborted
+* libzmq 4.3.5 now and then (pipe.cpp:355, a pipe that ended twice).
 **/
 
 import crypto from 'crypto'
@@ -264,10 +265,12 @@ const admittedNodeKeys = new Set<string>()
 // The tcp endpoints libzmq bound for the sockets of the nodes (the real ones: a wildcard address is
 // unbound by the endpoint libzmq reports)
 const nodeEndpoints = new Map<CompatSocket, Set<string>>()
-let rebinding: Promise<void> = Promise.resolve()
 let rebinds = 0
-const REBIND_RETRIES = 100
-const REBIND_RETRY_DELAY = 20
+// what ends the open connections of the refused node keys: the graceful end of the unit (the tests
+// set their own)
+let endNodeConnections: (refused: string[]) => unknown = function() {
+  return lifecycle.graceful()
+}
 
 // The keys of the enrolled nodes are expected, not read yet: the unknown keys are deferred
 export function nodeKeysPending(): boolean {
@@ -290,14 +293,17 @@ function sameSet(a: Set<string>, b: Set<string>) {
   })
 }
 
-// The number of the rebinds of the sockets of the nodes, for the tests
+// The number of the ends of the open connections of refused node keys, for the tests
 export function nodeRebinds() {
   return rebinds
 }
 
-// Resolves once the pending rebinds of the sockets of the nodes are done
-export function nodeRebindsDone(): Promise<void> {
-  return rebinding
+// onNodeConnectionsEnd <end>: what ends the open connections of the refused node keys instead of
+// the end of the unit, for the tests; the previous one
+export function onNodeConnectionsEnd(end: (refused: string[]) => unknown) {
+  const previous = endNodeConnections
+  endNodeConnections = end
+  return previous
 }
 
 function rememberNodeEndpoint(sock: CompatSocket) {
@@ -309,46 +315,8 @@ function rememberNodeEndpoint(sock: CompatSocket) {
   }
 }
 
-function sleep(ms: number) {
-  return new Promise(function(resolve) {
-    setTimeout(resolve, ms)
-  })
-}
-
-// rebind <socket> <endpoint>: ends the connections libzmq accepted on the endpoint. The compat
-// socket is paused meanwhile: a send or a receive of zeromq fails (EBUSY) while an unbind or a bind
-// runs, and the receive loop of the compat socket would retry it without end; the messages wait in
-// its queues. (unbindSync of zeromq 6 binds instead of unbinding, so the async calls.)
-async function rebind(sock: CompatSocket, native: zmq.Socket, endpoint: string) {
-  sock.pause()
-  try {
-    await native.unbind(endpoint)
-    for (let attempt = 1; !native.closed; attempt++) {
-      try {
-        await native.bind(endpoint)
-        return
-      }
-      catch (err) {
-        if (native.closed) {
-          return
-        }
-        // the io thread of libzmq closes the listener of the unbound endpoint a moment later
-        if ((err as {code?: string}).code !== 'EADDRINUSE' || attempt >= REBIND_RETRIES) {
-          throw err
-        }
-        await sleep(REBIND_RETRY_DELAY)
-      }
-    }
-  }
-  finally {
-    if (!native.closed) {
-      sock.resume()
-    }
-  }
-}
-
-// The keys ZAP let in that the current keys refuse: their connections end with a rebind of the
-// sockets of the nodes, their new ones are refused
+// The keys ZAP let in that the current keys refuse: their connections end with the unit (a new one
+// takes their place at once), their new ones are refused
 function cutRefusedNodes() {
   const refused = Array.from(admittedNodeKeys).filter(function(key) {
     return !isAllowedKey(key, allowedClients)
@@ -360,29 +328,20 @@ function cutRefusedNodes() {
   admittedNodeKeys.clear()
   rebinds++
   log.info(
-    'CURVE server: ending the open connections of %d revoked or retired node keys (%s): the ' +
-    'sockets of the nodes bind again, the clients connect again'
+    'CURVE server: ending the open connections of %d revoked or retired node keys (%s): the unit ' +
+    'ends and starts again, the clients connect again'
   , refused.length
   , refused.join(', ')
   )
-  const sockets = Array.from(nodeEndpoints.entries())
-  rebinding = rebinding.then(async function() {
-    for (const [sock, endpoints] of sockets) {
-      const native = nativeSocket(sock)
-      if (native.closed) {
-        nodeEndpoints.delete(sock)
-      }
-      else {
-        for (const endpoint of endpoints) {
-          await rebind(sock, native, endpoint)
-        }
-      }
-    }
-  }).catch(function(err) {
-    // fail closed: the restart of the unit ends the connections as well
-    log.fatal('Unable to end the connections of the revoked node keys', err)
-    lifecycle.fatal()
-  })
+  Promise.resolve()
+    .then(function() {
+      return endNodeConnections(refused)
+    })
+    .catch(function(err) {
+      // fail closed: the end of the process ends the connections as well
+      log.fatal('Unable to end the connections of the revoked node keys', err)
+      lifecycle.fatal()
+    })
 }
 
 // The keys of the enrolled nodes from the API unit
@@ -704,7 +663,7 @@ export default {
 , isAllowedKey
 , nodeKeysPending
 , nodeRebinds
-, nodeRebindsDone
+, onNodeConnectionsEnd
 , publicKeyOf
 , secure
 , setNodeKeys
