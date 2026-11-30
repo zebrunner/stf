@@ -28,6 +28,14 @@
 * in on the PUB and PULL sockets only. The other bound sockets (the DEALER of the triproxies, the
 * coordinator side that sends to every device) let in the key of the server units only: each kind
 * has its ZAP domain.
+*
+* ZAP checks a connection once, at its handshake: libzmq has no way to end the connection of one
+* peer of a bound socket. So when a new set of keys refuses a node key that ZAP let in on a PUB or
+* PULL socket of this process, the triproxy unbinds and binds again its tcp endpoints of these
+* sockets: libzmq ends every connection it accepted there, the clients connect again at once
+* (ZMQ_RECONNECT_IVL) and ZAP refuses the revoked key. A node that is revoked or enrolled again (its
+* old key retired) loses its open sessions within KEYS_INTERVAL; the other clients reconnect within
+* a moment (the messages in flight on these sockets are lost then).
 **/
 
 import crypto from 'crypto'
@@ -81,6 +89,8 @@ interface CompatSocket {
   bind(address: string, callback?: (err?: Error) => void): unknown
   bindSync(address: string): unknown
   connect(address: string): unknown
+  pause(): void
+  resume(): void
 }
 
 function parseKey(name: string, value: string): Buffer {
@@ -88,6 +98,15 @@ function parseKey(name: string, value: string): Buffer {
     throw new Error(`${name} must be a key of 64 hex characters (stf curve-keygen)`)
   }
   return Buffer.from(value, 'hex')
+}
+
+// The zeromq socket behind a compat one: the compat API has no ZAP_ENFORCE_DOMAIN
+function nativeSocket(sock: CompatSocket): zmq.Socket {
+  const native = (sock as unknown as {_socket?: zmq.Socket})._socket
+  if (!native) {
+    throw new Error('CURVE: unsupported version of zeromq, no socket behind the compat one')
+  }
+  return native
 }
 
 const Z85 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.-:+=^!/*?&<>()[]{}@%$#'
@@ -240,6 +259,15 @@ let nodeWatcher: Watcher | null = null
 // the keys of the enrolled nodes were read once since the start of the watcher
 let nodeKeysRead = false
 const deferredLogged = new Map<string, number>()
+// The node keys ZAP let in on the sockets of the nodes since their last rebind
+const admittedNodeKeys = new Set<string>()
+// The tcp endpoints libzmq bound for the sockets of the nodes (the real ones: a wildcard address is
+// unbound by the endpoint libzmq reports)
+const nodeEndpoints = new Map<CompatSocket, Set<string>>()
+let rebinding: Promise<void> = Promise.resolve()
+let rebinds = 0
+const REBIND_RETRIES = 100
+const REBIND_RETRY_DELAY = 20
 
 // The keys of the enrolled nodes are expected, not read yet: the unknown keys are deferred
 export function nodeKeysPending(): boolean {
@@ -262,6 +290,101 @@ function sameSet(a: Set<string>, b: Set<string>) {
   })
 }
 
+// The number of the rebinds of the sockets of the nodes, for the tests
+export function nodeRebinds() {
+  return rebinds
+}
+
+// Resolves once the pending rebinds of the sockets of the nodes are done
+export function nodeRebindsDone(): Promise<void> {
+  return rebinding
+}
+
+function rememberNodeEndpoint(sock: CompatSocket) {
+  const endpoint = nativeSocket(sock).lastEndpoint
+  if (endpoint) {
+    const endpoints = nodeEndpoints.get(sock) || new Set<string>()
+    endpoints.add(endpoint)
+    nodeEndpoints.set(sock, endpoints)
+  }
+}
+
+function sleep(ms: number) {
+  return new Promise(function(resolve) {
+    setTimeout(resolve, ms)
+  })
+}
+
+// rebind <socket> <endpoint>: ends the connections libzmq accepted on the endpoint. The compat
+// socket is paused meanwhile: a send or a receive of zeromq fails (EBUSY) while an unbind or a bind
+// runs, and the receive loop of the compat socket would retry it without end; the messages wait in
+// its queues. (unbindSync of zeromq 6 binds instead of unbinding, so the async calls.)
+async function rebind(sock: CompatSocket, native: zmq.Socket, endpoint: string) {
+  sock.pause()
+  try {
+    await native.unbind(endpoint)
+    for (let attempt = 1; !native.closed; attempt++) {
+      try {
+        await native.bind(endpoint)
+        return
+      }
+      catch (err) {
+        if (native.closed) {
+          return
+        }
+        // the io thread of libzmq closes the listener of the unbound endpoint a moment later
+        if ((err as {code?: string}).code !== 'EADDRINUSE' || attempt >= REBIND_RETRIES) {
+          throw err
+        }
+        await sleep(REBIND_RETRY_DELAY)
+      }
+    }
+  }
+  finally {
+    if (!native.closed) {
+      sock.resume()
+    }
+  }
+}
+
+// The keys ZAP let in that the current keys refuse: their connections end with a rebind of the
+// sockets of the nodes, their new ones are refused
+function cutRefusedNodes() {
+  const refused = Array.from(admittedNodeKeys).filter(function(key) {
+    return !isAllowedKey(key, allowedClients)
+  })
+  if (!refused.length || !nodeEndpoints.size) {
+    return
+  }
+  // the keys let in from now on are checked against the current set
+  admittedNodeKeys.clear()
+  rebinds++
+  log.info(
+    'CURVE server: ending the open connections of %d revoked or retired node keys (%s): the ' +
+    'sockets of the nodes bind again, the clients connect again'
+  , refused.length
+  , refused.join(', ')
+  )
+  const sockets = Array.from(nodeEndpoints.entries())
+  rebinding = rebinding.then(async function() {
+    for (const [sock, endpoints] of sockets) {
+      const native = nativeSocket(sock)
+      if (native.closed) {
+        nodeEndpoints.delete(sock)
+      }
+      else {
+        for (const endpoint of endpoints) {
+          await rebind(sock, native, endpoint)
+        }
+      }
+    }
+  }).catch(function(err) {
+    // fail closed: the restart of the unit ends the connections as well
+    log.fatal('Unable to end the connections of the revoked node keys', err)
+    lifecycle.fatal()
+  })
+}
+
 // The keys of the enrolled nodes from the API unit
 export function setNodeKeys(keys: NodeKeys) {
   const next = {allowed: new Set(keys.allowed), denied: new Set(keys.denied)}
@@ -275,6 +398,7 @@ export function setNodeKeys(keys: NodeKeys) {
   }
   nodeKeys = next
   nodeKeysRead = true
+  cutRefusedNodes()
 }
 
 function logDenied(address: string, key: string, nodesDomain: boolean) {
@@ -357,6 +481,9 @@ async function serveZap(router: zmq.Router) {
           status = ['400', 'Unknown client key']
         }
       }
+      else if (nodesDomain && !allowedClients.has(key)) {
+        admittedNodeKeys.add(key)
+      }
       await router.send([
         routingId!
       , delimiter!
@@ -428,6 +555,8 @@ export function stopZapHandler(): Promise<void> {
   }
   nodeKeys = NO_NODE_KEYS
   nodeKeysRead = false
+  admittedNodeKeys.clear()
+  nodeEndpoints.clear()
   const router = zapHandler
   zapHandler = null
   if (!router) {
@@ -487,15 +616,6 @@ function startZapHandler(clients: Set<string>, nodes?: ClientOptions | null): Pr
   })
 }
 
-// The zeromq socket behind a compat one: the compat API has no ZAP_ENFORCE_DOMAIN
-function nativeSocket(sock: CompatSocket): zmq.Socket {
-  const native = (sock as unknown as {_socket?: zmq.Socket})._socket
-  if (!native) {
-    throw new Error('CURVE: unsupported version of zeromq, no socket behind the compat one')
-  }
-  return native
-}
-
 // The sockets the nodes connect to: the PUB (their SUB) and the PULL (their PUSH) of a triproxy
 export function acceptsNodes(native: zmq.Socket): boolean {
   return native instanceof zmq.Publisher || native instanceof zmq.XPublisher ||
@@ -524,19 +644,38 @@ export function secure<S extends CompatSocket>(sock: S, curve: CurveConfig = cur
         native.zapDomain = acceptsNodes(native) ? ZAP_NODES_DOMAIN : ZAP_DOMAIN
         native.zapEnforceDomain = true
         startZapHandler(server.clients, server.nodes)
+        return acceptsNodes(native)
       }
+      return false
     }
     const bind = sock.bind
     // eslint-disable-next-line no-sync
     const bindSync = sock.bindSync
     sock.bind = function(address: string, callback?: (err?: Error) => void) {
-      serve(address)
-      return bind.call(sock, address, callback)
+      if (!serve(address)) {
+        return bind.call(sock, address, callback)
+      }
+      // what the compat socket does without a callback
+      const done = callback || function(err?: Error) {
+        if (err) {
+          (sock as unknown as NodeJS.EventEmitter).emit('error', err)
+        }
+      }
+      return bind.call(sock, address, function(err?: Error) {
+        if (!err) {
+          rememberNodeEndpoint(sock)
+        }
+        return done(err)
+      })
     }
     // eslint-disable-next-line no-sync
     sock.bindSync = function(address: string) {
-      serve(address)
-      return bindSync.call(sock, address)
+      const nodes = serve(address)
+      const result = bindSync.call(sock, address)
+      if (nodes) {
+        rememberNodeEndpoint(sock)
+      }
+      return result
     }
   }
 
@@ -564,6 +703,8 @@ export default {
 , generateKeyPair
 , isAllowedKey
 , nodeKeysPending
+, nodeRebinds
+, nodeRebindsDone
 , publicKeyOf
 , secure
 , setNodeKeys

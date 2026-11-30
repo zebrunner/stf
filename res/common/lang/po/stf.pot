@@ -6,18 +6,6 @@ msgstr ""
 msgid "(Expiration date - Starting date) must be <= Class duration"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/zebrunner-network.ts:20
-msgid "Channel"
-msgstr ""
-
-#: res/app/src/features/control/panes/info/zebrunner-network.ts:19
-msgid "Signal"
-msgstr ""
-
-#: res/app/src/features/control/panes/info/zebrunner-network.ts:18
-msgid "SSID"
-msgstr ""
-
 #: res/app/src/features/settings/groups/GroupList.tsx:153
 #: res/app/src/features/settings/groups/shared/ObjectsTable.tsx:195
 #: res/app/src/features/settings/users/UsersSettings.tsx:231
@@ -30,6 +18,10 @@ msgstr ""
 
 #: res/app/src/features/group-list/GroupStats.tsx:97
 msgid "{{user.name}} groups number use"
+msgstr ""
+
+#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:148
+msgid "A connection from {{address}} was refused: the device accepts connections from your addresses only ({{allowed}}). Run adb on the network of this browser, or ask the administrator to allow your network."
 msgstr ""
 
 #: res/app/src/ui/modals.tsx:155
@@ -48,17 +40,21 @@ msgstr ""
 msgid "A secure container mount point couldn't be accessed on external media."
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:278
-#: res/app/src/features/device-list/columns.tsx:302
+#: res/app/src/features/control/panes/info/InfoPane.tsx:295
+#: res/app/src/features/device-list/columns.tsx:304
 #: res/app/src/features/settings/groups/GroupDevices.tsx:27
 msgid "ABI"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:49
+#: res/app/src/core/devices/enhance.ts:51
 msgid "AC"
 msgstr ""
 
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:144
+#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:160
+msgid "Accepts connections from {{addresses}} only."
+msgstr ""
+
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:187
 msgid "Access Tokens"
 msgstr ""
 
@@ -98,9 +94,14 @@ msgstr ""
 
 #: res/app/src/features/settings/groups/GroupDevices.tsx:182
 #: res/app/src/features/settings/groups/GroupDevices.tsx:209
-#: res/app/src/features/settings/groups/GroupUsers.tsx:139
-#: res/app/src/features/settings/groups/GroupUsers.tsx:160
+#: res/app/src/features/settings/groups/GroupUsers.tsx:191
+#: res/app/src/features/settings/groups/GroupUsers.tsx:212
+#: res/app/src/features/settings/groups/GroupUsers.tsx:95
 msgid "Add"
+msgstr ""
+
+#: res/app/src/features/settings/groups/GroupUsers.tsx:89
+msgid "Add a user by email"
 msgstr ""
 
 #: res/app/src/features/settings/keys/AdbKeysCard.tsx:155
@@ -114,31 +115,27 @@ msgstr ""
 msgid "Add Key"
 msgstr ""
 
-#: res/app/src/features/settings/groups/GroupUsers.tsx:90
-msgid "Add a user by email"
-msgstr ""
-
 #: res/app/src/ui/modals.tsx:176
 msgid "Add the following ADB Key to STF?"
 msgstr ""
 
-#: res/app/src/ui/AppLayout.tsx:83
+#: res/app/src/ui/AppLayout.tsx:84
 msgid "Admin mode has been disabled."
 msgstr ""
 
-#: res/app/src/ui/AppLayout.tsx:82
+#: res/app/src/ui/AppLayout.tsx:83
 msgid "Admin mode has been enabled."
 msgstr ""
 
-#: res/app/src/features/control/ControlPage.tsx:79
+#: res/app/src/features/control/ControlPage.tsx:74
 msgid "Advanced"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:64
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:88
 msgid "Advanced Input"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:235
+#: res/app/src/features/control/panes/info/InfoPane.tsx:248
 msgid "Airplane Mode"
 msgstr ""
 
@@ -168,7 +165,7 @@ msgstr ""
 msgid "App Store"
 msgstr ""
 
-#: res/app/src/features/control/device-control/DeviceControlPanel.tsx:88
+#: res/app/src/features/control/device-control/DeviceControlPanel.tsx:93
 msgid "App switch"
 msgstr ""
 
@@ -177,7 +174,7 @@ msgstr ""
 msgid "App Upload"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/apps/AppsCard.tsx:69
+#: res/app/src/features/control/panes/dashboard/apps/AppsCard.tsx:72
 msgid "Apps"
 msgstr ""
 
@@ -193,11 +190,11 @@ msgstr ""
 msgid "Auto Scroll"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:28
+#: res/app/src/core/devices/enhance.ts:29
 msgid "Automating"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:27
+#: res/app/src/core/devices/enhance.ts:28
 msgid "Available"
 msgstr ""
 
@@ -209,15 +206,15 @@ msgstr ""
 msgid "Available devices"
 msgstr ""
 
-#: res/app/src/features/settings/groups/GroupUsers.tsx:133
+#: res/app/src/features/settings/groups/GroupUsers.tsx:185
 msgid "Available user selection"
 msgstr ""
 
-#: res/app/src/features/settings/groups/GroupUsers.tsx:80
+#: res/app/src/features/settings/groups/GroupUsers.tsx:131
 msgid "Available users"
 msgstr ""
 
-#: res/app/src/features/control/device-control/DeviceControlPanel.tsx:82
+#: res/app/src/features/control/device-control/DeviceControlPanel.tsx:85
 #: res/app/src/features/control/device-control/DeviceMenuItems.tsx:28
 msgid "Back"
 msgstr ""
@@ -227,33 +224,34 @@ msgstr ""
 msgid "Bad syntax"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:198
+#: res/app/src/features/control/panes/info/InfoPane.tsx:211
 msgid "Battery"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:309
+#: res/app/src/features/device-list/columns.tsx:311
 msgid "Battery Health"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:316
+#: res/app/src/features/device-list/columns.tsx:318
 msgid "Battery Level"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:311
+#: res/app/src/features/device-list/columns.tsx:313
 msgid "Battery Source"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:313
+#: res/app/src/features/device-list/columns.tsx:315
 msgid "Battery Status"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:321
+#: res/app/src/features/device-list/columns.tsx:323
 msgid "Battery Temp"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:71
-#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:140
-#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:162
+#: res/app/src/core/devices/enhance.ts:73
+#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:143
+#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:165
+#: res/app/src/features/control/panes/automation/zebrunner-ios-settings.tsx:102
 msgid "Bluetooth"
 msgstr ""
 
@@ -265,12 +263,12 @@ msgstr ""
 msgid "Booked"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:287
+#: res/app/src/features/device-list/columns.tsx:289
 msgid "Browser"
 msgstr ""
 
 #: res/app/src/core/devices/enhance.ts:13
-#: res/app/src/core/devices/enhance.ts:26
+#: res/app/src/core/devices/enhance.ts:27
 msgid "Busy"
 msgstr ""
 
@@ -278,14 +276,14 @@ msgstr ""
 msgid "Busy Devices"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:35
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:36
 msgid "Camera"
 msgstr ""
 
 #: res/app/src/features/control/panes/logs/SaveLogModal.tsx:78
 #: res/app/src/features/device-list/cells.tsx:146
 #: res/app/src/features/settings/groups/GroupDetail.tsx:107
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:69
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:111
 #: res/app/src/features/settings/keys/AdbKeysCard.tsx:123
 #: res/app/src/ui/modals.tsx:192
 #: res/app/src/ui/modals.tsx:57
@@ -293,8 +291,8 @@ msgstr ""
 msgid "Cancel"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:248
-#: res/app/src/features/device-list/columns.tsx:273
+#: res/app/src/features/control/panes/info/InfoPane.tsx:263
+#: res/app/src/features/device-list/columns.tsx:275
 #: res/app/src/features/settings/groups/GroupDevices.tsx:17
 msgid "Carrier"
 msgstr ""
@@ -303,11 +301,15 @@ msgstr ""
 msgid "Category"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:55
+#: res/app/src/features/control/panes/info/zebrunner-network.ts:20
+msgid "Channel"
+msgstr ""
+
+#: res/app/src/core/devices/enhance.ts:57
 msgid "Charging"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:85
+#: res/app/src/features/auth/SignInForm.tsx:102
 msgid "Check errors below"
 msgstr ""
 
@@ -316,17 +318,17 @@ msgstr ""
 msgid "Class"
 msgstr ""
 
-#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:141
-#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:146
+#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:144
+#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:149
 msgid "Clean Bluetooth bonded devices"
 msgstr ""
 
 #: res/app/src/features/control/panes/dashboard/install/InstallCard.tsx:161
-#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:57
+#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:60
 #: res/app/src/features/control/panes/logs/LogsPane.tsx:124
 #: res/app/src/features/control/panes/logs/LogsPane.tsx:129
-#: res/app/src/features/control/panes/screenshots/ScreenshotsPane.tsx:84
-#: res/app/src/features/device-list/DeviceListPage.tsx:139
+#: res/app/src/features/control/panes/screenshots/ScreenshotsPane.tsx:88
+#: res/app/src/features/device-list/DeviceListPage.tsx:149
 #: res/app/src/ui/Pager.tsx:46
 msgid "Clear"
 msgstr ""
@@ -339,11 +341,11 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:40
+#: res/app/src/core/devices/enhance.ts:42
 msgid "Cold"
 msgstr ""
 
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:194
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:211
 #: res/app/src/features/settings/groups/GroupList.tsx:177
 #: res/app/src/features/settings/users/UsersSettings.tsx:268
 msgid "Confirm Remove"
@@ -355,14 +357,18 @@ msgstr ""
 msgid "Conflicts"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:20
+#: res/app/src/core/devices/enhance.ts:21
 #: res/app/src/core/devices/enhance.ts:7
-#: res/app/src/features/control/panes/info/InfoPane.tsx:234
+#: res/app/src/features/control/panes/info/InfoPane.tsx:247
 msgid "Connected"
 msgstr ""
 
-#: res/app/src/ui/AppLayout.tsx:104
+#: res/app/src/ui/AppLayout.tsx:105
 msgid "Connected successfully."
+msgstr ""
+
+#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:145
+msgid "Connection refused"
 msgstr ""
 
 #: res/app/src/features/group-list/GroupListPage.tsx:128
@@ -370,20 +376,20 @@ msgstr ""
 msgid "Contact Owners"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:165
-#: res/app/src/features/auth/SignInForm.tsx:168
-#: res/app/src/ui/AppLayout.tsx:276
-#: res/app/src/ui/AppLayout.tsx:283
+#: res/app/src/features/auth/SignInForm.tsx:184
+#: res/app/src/features/auth/SignInForm.tsx:187
+#: res/app/src/ui/AppLayout.tsx:279
+#: res/app/src/ui/AppLayout.tsx:286
 msgid "Contact Support"
 msgstr ""
 
 #: res/app/src/features/group-list/GroupMembers.tsx:197
-#: res/app/src/features/settings/groups/GroupUsers.tsx:45
+#: res/app/src/features/settings/groups/GroupUsers.tsx:52
 #: res/app/src/features/settings/users/UsersSettings.tsx:248
 msgid "Contact Users"
 msgstr ""
 
-#: res/app/src/ui/AppLayout.tsx:211
+#: res/app/src/ui/AppLayout.tsx:214
 msgid "Control"
 msgstr ""
 
@@ -400,15 +406,15 @@ msgstr ""
 msgid "Copy to clipboard"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:288
+#: res/app/src/features/control/panes/info/InfoPane.tsx:305
 msgid "Cores"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:283
+#: res/app/src/features/control/panes/info/InfoPane.tsx:300
 msgid "CPU"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:303
+#: res/app/src/features/device-list/columns.tsx:305
 #: res/app/src/features/settings/groups/GroupDevices.tsx:29
 msgid "CPU Platform"
 msgstr ""
@@ -440,11 +446,11 @@ msgstr ""
 msgid "Daily"
 msgstr ""
 
-#: res/app/src/ui/AppLayout.tsx:301
+#: res/app/src/ui/AppLayout.tsx:304
 msgid "Dark"
 msgstr ""
 
-#: res/app/src/features/control/ControlPage.tsx:54
+#: res/app/src/features/control/ControlPage.tsx:55
 msgid "Dashboard"
 msgstr ""
 
@@ -452,16 +458,16 @@ msgstr ""
 msgid "Data"
 msgstr ""
 
-#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:230
+#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:232
 msgid "Date"
 msgstr ""
 
-#: res/app/src/features/settings/general/GeneralSettings.tsx:44
-#: res/app/src/features/settings/general/GeneralSettings.tsx:49
+#: res/app/src/features/settings/general/GeneralSettings.tsx:45
+#: res/app/src/features/settings/general/GeneralSettings.tsx:50
 msgid "Date format"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:42
+#: res/app/src/core/devices/enhance.ts:44
 msgid "Dead"
 msgstr ""
 
@@ -481,19 +487,19 @@ msgstr ""
 msgid "Define your own alert message"
 msgstr ""
 
-#: res/app/src/features/settings/general/GeneralSettings.tsx:45
+#: res/app/src/features/settings/general/GeneralSettings.tsx:46
 msgid "Define your own Date format"
 msgstr ""
 
-#: res/app/src/features/settings/general/GeneralSettings.tsx:68
+#: res/app/src/features/settings/general/GeneralSettings.tsx:74
 msgid "Define your own Email address separator"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:217
+#: res/app/src/features/control/panes/info/InfoPane.tsx:230
 msgid "Density"
 msgstr ""
 
-#: res/app/src/features/device-list/DeviceListPage.tsx:177
+#: res/app/src/features/device-list/DeviceListPage.tsx:187
 msgid "Details"
 msgstr ""
 
@@ -503,7 +509,7 @@ msgstr ""
 
 #: res/app/src/features/control/panes/advanced/PortForwardingCard.tsx:109
 #: res/app/src/features/control/panes/advanced/PortForwardingCard.tsx:97
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:220
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:237
 #: res/app/src/features/settings/keys/AdbKeysCard.tsx:114
 #: res/app/src/ui/modals.tsx:187
 msgid "Device"
@@ -521,19 +527,19 @@ msgstr ""
 msgid "Device controlling state"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:35
+#: res/app/src/core/devices/enhance.ts:37
 msgid "Device is not present anymore for some reason."
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:36
+#: res/app/src/core/devices/enhance.ts:38
 msgid "Device is present but offline."
 msgstr ""
 
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:275
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:292
 msgid "Device list"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:275
+#: res/app/src/features/control/panes/info/InfoPane.tsx:278
 msgid "Device Name"
 msgstr ""
 
@@ -541,7 +547,7 @@ msgstr ""
 msgid "Device notes state"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:175
+#: res/app/src/features/control/panes/info/InfoPane.tsx:176
 msgid "Device Photo"
 msgstr ""
 
@@ -550,56 +556,63 @@ msgid "Device presence state"
 msgstr ""
 
 #: res/app/src/features/group-list/GroupMembers.tsx:126
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:153
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:170
 msgid "Device selection"
 msgstr ""
 
-#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:101
+#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:102
 #: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:45
+#: res/app/src/features/control/panes/automation/zebrunner-ios-settings.tsx:55
+#: res/app/src/features/control/panes/automation/zebrunner-ios-settings.tsx:99
 msgid "Device Settings"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:289
+#: res/app/src/features/control/panes/info/InfoPane.tsx:292
 msgid "Device Type"
 msgstr ""
 
-#: res/app/src/features/control/ControlPage.tsx:109
+#: res/app/src/features/control/ControlPage.tsx:104
 msgid "Device was disconnected"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:34
+#: res/app/src/core/devices/enhance.ts:36
 msgid "Device was kicked by automatic timeout."
 msgstr ""
 
-#: res/app/src/features/device-list/DeviceListPage.tsx:168
-#: res/app/src/features/device-list/DeviceListPage.tsx:49
+#: res/app/src/features/device-list/DeviceListPage.tsx:178
+#: res/app/src/features/device-list/DeviceListPage.tsx:56
 #: res/app/src/features/group-list/columns.tsx:76
 #: res/app/src/features/settings/groups/GroupDetail.tsx:186
 #: res/app/src/features/settings/SettingsPage.tsx:39
-#: res/app/src/ui/AppLayout.tsx:213
+#: res/app/src/ui/AppLayout.tsx:216
 msgid "Devices"
 msgstr ""
 
-#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:154
+#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:157
 msgid "Disable Bluetooth"
 msgstr ""
 
-#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:127
+#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:129
 msgid "Disable WiFi"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:56
+#: res/app/src/core/devices/enhance.ts:58
 msgid "Discharging"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:19
+#: res/app/src/core/devices/enhance.ts:20
 #: res/app/src/core/devices/enhance.ts:6
+#: res/app/src/features/control/TemporarilyUnavailableModal.tsx:19
 #: res/app/src/ui/modals.tsx:127
 msgid "Disconnected"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:212
+#: res/app/src/features/control/panes/info/InfoPane.tsx:225
 msgid "Display"
+msgstr ""
+
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:57
+msgid "Does not expire"
 msgstr ""
 
 #: res/app/src/core/install.ts:53
@@ -610,7 +623,7 @@ msgstr ""
 msgid "Drop file to upload"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:72
+#: res/app/src/core/devices/enhance.ts:74
 msgid "Dummy"
 msgstr ""
 
@@ -620,33 +633,37 @@ msgstr ""
 msgid "Duration"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:128
-#: res/app/src/features/auth/SignInForm.tsx:129
+#: res/app/src/features/auth/SignInForm.tsx:147
+#: res/app/src/features/auth/SignInForm.tsx:148
 msgid "E-mail"
 msgstr ""
 
 #: res/app/src/features/group-list/GroupMembers.tsx:214
-#: res/app/src/features/settings/groups/GroupUsers.tsx:19
+#: res/app/src/features/settings/groups/GroupUsers.tsx:26
 #: res/app/src/features/settings/users/CreateUserForm.tsx:68
 #: res/app/src/features/settings/users/UsersSettings.tsx:297
 #: res/app/src/features/user/UserPage.tsx:80
 msgid "Email"
 msgstr ""
 
-#: res/app/src/features/settings/general/GeneralSettings.tsx:67
-#: res/app/src/features/settings/general/GeneralSettings.tsx:72
+#: res/app/src/features/settings/general/GeneralSettings.tsx:73
+#: res/app/src/features/settings/general/GeneralSettings.tsx:78
 msgid "Email address separator"
 msgstr ""
 
-#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:154
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:101
+msgid "Empty: the token does not expire"
+msgstr ""
+
+#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:157
 msgid "Enable Bluetooth"
 msgstr ""
 
-#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:127
+#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:129
 msgid "Enable WiFi"
 msgstr ""
 
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:184
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:201
 msgid "Enable/Disable confirmation for device removing"
 msgstr ""
 
@@ -658,15 +675,19 @@ msgstr ""
 msgid "Enable/Disable confirmation for user removing"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:223
+#: res/app/src/features/control/panes/info/InfoPane.tsx:236
 msgid "Encrypted"
 msgstr ""
 
-#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:218
+#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:163
+msgid "Encrypted with TLS (adb of platform-tools 30 or later)."
+msgstr ""
+
+#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:220
 #: res/app/src/features/device-list/device-actions.ts:32
 #: res/app/src/features/settings/keys/AdbKeysCard.tsx:64
-#: res/app/src/ui/AppLayout.tsx:110
 #: res/app/src/ui/AppLayout.tsx:111
+#: res/app/src/ui/AppLayout.tsx:112
 msgid "Error"
 msgstr ""
 
@@ -676,12 +697,11 @@ msgstr ""
 msgid "Error while getting data"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:73
+#: res/app/src/core/devices/enhance.ts:75
 msgid "Ethernet"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:47
-#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:92
+#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:16
 msgid "Executes remote shell commands"
 msgstr ""
 
@@ -692,7 +712,19 @@ msgstr ""
 msgid "Expiration Date"
 msgstr ""
 
-#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:160
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:61
+msgid "Expired {{date}}"
+msgstr ""
+
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:62
+msgid "Expires {{date}}"
+msgstr ""
+
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:100
+msgid "Expires in (days)"
+msgstr ""
+
+#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:162
 msgid "Failed to download file"
 msgstr ""
 
@@ -700,11 +732,11 @@ msgstr ""
 msgid "False"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:56
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:57
 msgid "Fast Forward"
 msgstr ""
 
-#: res/app/src/features/control/ControlPage.tsx:85
+#: res/app/src/features/control/ControlPage.tsx:80
 msgid "File Explorer"
 msgstr ""
 
@@ -716,12 +748,12 @@ msgstr ""
 msgid "Filter on user group ownership"
 msgstr ""
 
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:181
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:198
 #: res/app/src/features/settings/users/UsersSettings.tsx:109
 msgid "Filters"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:188
+#: res/app/src/features/control/panes/info/InfoPane.tsx:201
 msgid "Find Device"
 msgstr ""
 
@@ -729,15 +761,15 @@ msgstr ""
 msgid "Fingerprint"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:218
+#: res/app/src/features/control/panes/info/InfoPane.tsx:231
 msgid "FPS"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:289
+#: res/app/src/features/control/panes/info/InfoPane.tsx:306
 msgid "Frequency"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:57
+#: res/app/src/core/devices/enhance.ts:59
 msgid "Full"
 msgstr ""
 
@@ -745,13 +777,13 @@ msgstr ""
 msgid "General"
 msgstr ""
 
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:159
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:164
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:57
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:202
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:207
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:86
 msgid "Generate Access Token"
 msgstr ""
 
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:70
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:112
 msgid "Generate New Token"
 msgstr ""
 
@@ -772,15 +804,16 @@ msgstr ""
 msgid "Go Back"
 msgstr ""
 
-#: res/app/src/features/control/ControlPage.tsx:121
+#: res/app/src/features/control/ControlPage.tsx:116
+#: res/app/src/features/control/TemporarilyUnavailableModal.tsx:30
 msgid "Go to Device List"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:41
+#: res/app/src/core/devices/enhance.ts:43
 msgid "Good"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:245
+#: res/app/src/features/device-list/columns.tsx:246
 msgid "Group Class"
 msgstr ""
 
@@ -796,7 +829,7 @@ msgstr ""
 msgid "Group duration quotas is reached"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:252
+#: res/app/src/features/device-list/columns.tsx:253
 msgid "Group Expiration Date"
 msgstr ""
 
@@ -804,24 +837,24 @@ msgstr ""
 msgid "Group list"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:244
+#: res/app/src/features/device-list/columns.tsx:245
 #: res/app/src/features/settings/groups/GroupConflicts.tsx:15
 msgid "Group Name"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:256
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:226
+#: res/app/src/features/device-list/columns.tsx:257
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:243
 #: res/app/src/features/settings/groups/GroupDevices.tsx:42
 msgid "Group Origin"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:248
+#: res/app/src/features/device-list/columns.tsx:249
 #: res/app/src/features/settings/groups/GroupConflicts.tsx:17
 #: res/app/src/features/settings/users/UsersSettings.tsx:120
 msgid "Group Owner"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:254
+#: res/app/src/features/device-list/columns.tsx:255
 msgid "Group Repetitions"
 msgstr ""
 
@@ -830,15 +863,15 @@ msgstr ""
 msgid "Group selection"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:253
+#: res/app/src/features/device-list/columns.tsx:254
 msgid "Group Starting Date"
 msgstr ""
 
-#: res/app/src/features/settings/groups/GroupUsers.tsx:90
+#: res/app/src/features/settings/groups/GroupUsers.tsx:141
 msgid "Group user selection"
 msgstr ""
 
-#: res/app/src/features/settings/groups/GroupUsers.tsx:73
+#: res/app/src/features/settings/groups/GroupUsers.tsx:124
 msgid "Group users"
 msgstr ""
 
@@ -846,7 +879,7 @@ msgstr ""
 #: res/app/src/features/settings/groups/GroupList.tsx:48
 #: res/app/src/features/settings/SettingsPage.tsx:38
 #: res/app/src/features/settings/users/UsersSettings.tsx:299
-#: res/app/src/ui/AppLayout.tsx:214
+#: res/app/src/ui/AppLayout.tsx:217
 msgid "Groups"
 msgstr ""
 
@@ -866,22 +899,22 @@ msgstr ""
 msgid "Halfyearly"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:258
+#: res/app/src/features/control/panes/info/InfoPane.tsx:273
 msgid "Hardware"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:202
+#: res/app/src/features/control/panes/info/InfoPane.tsx:215
 msgid "Health"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:220
+#: res/app/src/features/control/panes/info/InfoPane.tsx:233
 msgid "Height"
 msgstr ""
 
 #: res/app/src/features/docs/DocsPage.tsx:108
 #: res/app/src/features/docs/DocsPage.tsx:28
-#: res/app/src/ui/AppLayout.tsx:289
-#: res/app/src/ui/AppLayout.tsx:295
+#: res/app/src/ui/AppLayout.tsx:292
+#: res/app/src/ui/AppLayout.tsx:298
 msgid "Help"
 msgstr ""
 
@@ -894,7 +927,7 @@ msgstr ""
 msgid "Hide Screen"
 msgstr ""
 
-#: res/app/src/features/control/device-control/DeviceControlPanel.tsx:85
+#: res/app/src/features/control/device-control/DeviceControlPanel.tsx:89
 #: res/app/src/features/control/device-control/DeviceMenuItems.tsx:31
 #: res/app/src/features/docs/DocsPage.tsx:100
 #: res/app/src/features/docs/DocsPage.tsx:64
@@ -915,11 +948,11 @@ msgstr ""
 msgid "Hourly"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:253
+#: res/app/src/features/control/panes/info/InfoPane.tsx:268
 msgid "ICCID"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:221
+#: res/app/src/features/control/panes/info/InfoPane.tsx:234
 msgid "ID"
 msgstr ""
 
@@ -928,11 +961,11 @@ msgstr ""
 msgid "Identifier"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:251
+#: res/app/src/features/control/panes/info/InfoPane.tsx:266
 msgid "IMEI"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:252
+#: res/app/src/features/control/panes/info/InfoPane.tsx:267
 msgid "IMSI"
 msgstr ""
 
@@ -940,11 +973,11 @@ msgstr ""
 msgid "Inactive"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:86
+#: res/app/src/features/auth/SignInForm.tsx:104
 msgid "Incorrect login details"
 msgstr ""
 
-#: res/app/src/features/control/ControlPage.tsx:91
+#: res/app/src/features/control/ControlPage.tsx:86
 msgid "Info"
 msgstr ""
 
@@ -973,7 +1006,7 @@ msgstr ""
 msgid "Installing app..."
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:100
+#: res/app/src/features/auth/SignInForm.tsx:104
 msgid "Invalid credentials or user has been deactivated"
 msgstr ""
 
@@ -985,7 +1018,7 @@ msgstr ""
 msgid "Key"
 msgstr ""
 
-#: res/app/src/features/control/screen/DeviceScreen.tsx:181
+#: res/app/src/features/control/screen/DeviceScreen.tsx:222
 msgid "Keyboard"
 msgstr ""
 
@@ -998,8 +1031,8 @@ msgstr ""
 msgid "Landscape"
 msgstr ""
 
-#: res/app/src/features/settings/general/GeneralSettings.tsx:22
-#: res/app/src/features/settings/general/GeneralSettings.tsx:25
+#: res/app/src/features/settings/general/GeneralSettings.tsx:23
+#: res/app/src/features/settings/general/GeneralSettings.tsx:26
 msgid "Language"
 msgstr ""
 
@@ -1011,32 +1044,31 @@ msgstr ""
 msgid "Launching activity..."
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:110
-#: res/app/src/features/auth/SignInForm.tsx:111
+#: res/app/src/features/auth/SignInForm.tsx:33
 msgid "LDAP Username"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:205
+#: res/app/src/features/control/panes/info/InfoPane.tsx:218
 #: res/app/src/features/control/panes/logs/LogTable.tsx:133
 #: res/app/src/features/settings/general/AlertMessageSettings.tsx:87
 msgid "Level"
 msgstr ""
 
-#: res/app/src/ui/AppLayout.tsx:301
+#: res/app/src/ui/AppLayout.tsx:304
 msgid "Light"
 msgstr ""
 
-#: res/app/src/features/settings/general/GeneralSettings.tsx:90
+#: res/app/src/features/settings/general/GeneralSettings.tsx:96
 msgid "Local Settings"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:325
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:225
+#: res/app/src/features/device-list/columns.tsx:327
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:242
 #: res/app/src/features/settings/groups/GroupDevices.tsx:40
 msgid "Location"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:156
+#: res/app/src/features/auth/SignInForm.tsx:175
 msgid "Log In"
 msgstr ""
 
@@ -1045,12 +1077,12 @@ msgstr ""
 msgid "Logcat Level"
 msgstr ""
 
-#: res/app/src/ui/AppLayout.tsx:313
-#: res/app/src/ui/AppLayout.tsx:319
+#: res/app/src/ui/AppLayout.tsx:316
+#: res/app/src/ui/AppLayout.tsx:322
 msgid "Logout"
 msgstr ""
 
-#: res/app/src/features/control/ControlPage.tsx:60
+#: res/app/src/features/control/ControlPage.tsx:61
 msgid "Logs"
 msgstr ""
 
@@ -1058,7 +1090,7 @@ msgstr ""
 msgid "Maintenance"
 msgstr ""
 
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:90
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:132
 msgid "Make sure to copy your access token now. You won't be able to see it again."
 msgstr ""
 
@@ -1066,55 +1098,55 @@ msgstr ""
 msgid "Manage Apps"
 msgstr ""
 
-#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:103
+#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:104
 msgid "Manner Mode"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:262
-#: res/app/src/features/device-list/columns.tsx:294
+#: res/app/src/features/control/panes/info/InfoPane.tsx:277
+#: res/app/src/features/device-list/columns.tsx:296
 #: res/app/src/features/settings/groups/GroupDevices.tsx:22
 msgid "Manufacturer"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:295
+#: res/app/src/features/device-list/columns.tsx:297
 #: res/app/src/features/settings/groups/GroupDevices.tsx:38
 msgid "Market name"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:49
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:50
 msgid "Media"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:294
+#: res/app/src/features/control/panes/info/InfoPane.tsx:311
 msgid "Memory"
 msgstr ""
 
-#: res/app/src/features/control/device-control/DeviceControlPanel.tsx:79
+#: res/app/src/features/control/device-control/DeviceControlPanel.tsx:80
 msgid "Menu"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:74
+#: res/app/src/core/devices/enhance.ts:76
 msgid "Mobile"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:75
+#: res/app/src/core/devices/enhance.ts:77
 msgid "Mobile DUN"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:76
+#: res/app/src/core/devices/enhance.ts:78
 msgid "Mobile High Priority"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:77
+#: res/app/src/core/devices/enhance.ts:79
 msgid "Mobile MMS"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:78
+#: res/app/src/core/devices/enhance.ts:80
 msgid "Mobile SUPL"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:264
-#: res/app/src/features/device-list/columns.tsx:258
+#: res/app/src/features/control/panes/info/InfoPane.tsx:280
+#: res/app/src/features/device-list/columns.tsx:259
 #: res/app/src/features/settings/groups/GroupDevices.tsx:15
 msgid "Model"
 msgstr ""
@@ -1123,8 +1155,8 @@ msgstr ""
 msgid "Monthly"
 msgstr ""
 
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:147
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:154
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:190
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:197
 msgid "More about Access Tokens"
 msgstr ""
 
@@ -1133,49 +1165,48 @@ msgstr ""
 msgid "More about ADB Keys"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:43
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:44
 msgid "Mute"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:110
-#: res/app/src/features/auth/SignInForm.tsx:111
-#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:228
-#: res/app/src/features/control/panes/info/InfoPane.tsx:287
+#: res/app/src/features/auth/SignInForm.tsx:32
+#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:230
+#: res/app/src/features/control/panes/info/InfoPane.tsx:304
 #: res/app/src/features/group-list/columns.tsx:56
 #: res/app/src/features/settings/groups/GroupDetail.tsx:58
 #: res/app/src/features/settings/groups/GroupDetail.tsx:61
 #: res/app/src/features/settings/groups/GroupDetail.tsx:83
 #: res/app/src/features/settings/groups/GroupDetail.tsx:84
-#: res/app/src/features/settings/groups/GroupUsers.tsx:17
+#: res/app/src/features/settings/groups/GroupUsers.tsx:24
 #: res/app/src/features/settings/users/CreateUserForm.tsx:57
 #: res/app/src/features/settings/users/UsersSettings.tsx:296
 msgid "Name"
 msgstr ""
 
-#: res/app/src/ui/AppLayout.tsx:270
+#: res/app/src/ui/AppLayout.tsx:273
 msgid "Native"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/navigation/NavigationCard.tsx:54
+#: res/app/src/features/control/panes/dashboard/navigation/NavigationCard.tsx:56
 msgid "Navigation"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:230
-#: res/app/src/features/control/panes/info/InfoPane.tsx:249
-#: res/app/src/features/device-list/columns.tsx:280
+#: res/app/src/features/control/panes/info/InfoPane.tsx:243
+#: res/app/src/features/control/panes/info/InfoPane.tsx:264
+#: res/app/src/features/device-list/columns.tsx:282
 #: res/app/src/features/settings/groups/GroupDevices.tsx:19
 msgid "Network"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:55
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:56
 msgid "Next"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:100
+#: res/app/src/core/devices/enhance.ts:102
 msgid "No"
 msgstr ""
 
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:191
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:234
 msgid "No access tokens"
 msgstr ""
 
@@ -1187,7 +1218,7 @@ msgstr ""
 msgid "No available devices"
 msgstr ""
 
-#: res/app/src/features/settings/groups/GroupUsers.tsx:134
+#: res/app/src/features/settings/groups/GroupUsers.tsx:186
 msgid "No available users"
 msgstr ""
 
@@ -1201,20 +1232,20 @@ msgstr ""
 msgid "No clipboard data"
 msgstr ""
 
+#: res/app/src/features/control/screen/DeviceScreen.tsx:196
+msgid "No device screen"
+msgstr ""
+
 #: res/app/src/features/settings/devices/DevicesSettings.tsx:142
 msgid "No device was removed: none matches the removing filters (present, booked, annotated, controlled). A device whose host went away during a session stays controlled: set the filters to Any to remove it."
 msgstr ""
 
-#: res/app/src/features/control/screen/DeviceScreen.tsx:160
-msgid "No device screen"
-msgstr ""
-
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:140
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:265
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:157
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:282
 msgid "No Devices"
 msgstr ""
 
-#: res/app/src/features/device-list/DeviceListPage.tsx:103
+#: res/app/src/features/device-list/DeviceListPage.tsx:113
 msgid "No devices connected"
 msgstr ""
 
@@ -1222,7 +1253,7 @@ msgstr ""
 msgid "No group devices"
 msgstr ""
 
-#: res/app/src/features/settings/groups/GroupUsers.tsx:91
+#: res/app/src/features/settings/groups/GroupUsers.tsx:142
 msgid "No group users"
 msgstr ""
 
@@ -1235,11 +1266,11 @@ msgstr ""
 msgid "No log entries match the filters"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:98
+#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:102
 msgid "No output"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:104
+#: res/app/src/features/control/panes/info/InfoPane.tsx:105
 msgid "No photo available"
 msgstr ""
 
@@ -1247,13 +1278,13 @@ msgstr ""
 msgid "No Ports Forwarded"
 msgstr ""
 
-#: res/app/src/features/device-list/DeviceListPage.tsx:117
+#: res/app/src/features/device-list/DeviceListPage.tsx:127
 #: res/app/src/features/group-list/GroupListPage.tsx:161
 #: res/app/src/features/group-list/GroupMembers.tsx:90
 msgid "No results"
 msgstr ""
 
-#: res/app/src/features/control/panes/screenshots/ScreenshotsPane.tsx:118
+#: res/app/src/features/control/panes/screenshots/ScreenshotsPane.tsx:122
 msgid "No screenshots taken"
 msgstr ""
 
@@ -1261,11 +1292,16 @@ msgstr ""
 msgid "No Users"
 msgstr ""
 
+#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:152
+#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:160
+msgid "none"
+msgstr ""
+
 #: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:34
 msgid "Normal Mode"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:58
+#: res/app/src/core/devices/enhance.ts:60
 msgid "Not Charging"
 msgstr ""
 
@@ -1276,11 +1312,11 @@ msgstr ""
 
 #: res/app/src/features/device-list/cells.tsx:132
 #: res/app/src/features/device-list/cells.tsx:162
-#: res/app/src/features/device-list/columns.tsx:326
+#: res/app/src/features/device-list/columns.tsx:328
 msgid "Notes"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:250
+#: res/app/src/features/control/panes/info/InfoPane.tsx:265
 msgid "Number"
 msgstr ""
 
@@ -1296,12 +1332,12 @@ msgstr ""
 msgid "Off"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:21
+#: res/app/src/core/devices/enhance.ts:22
 #: res/app/src/core/devices/enhance.ts:8
 msgid "Offline"
 msgstr ""
 
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:111
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:153
 #: res/app/src/ui/modals.tsx:67
 #: res/app/src/ui/modals.tsx:88
 msgid "OK"
@@ -1317,37 +1353,37 @@ msgstr ""
 
 #: res/app/src/features/control/device-control/install-file.ts:38
 #: res/app/src/features/control/panes/dashboard/install/InstallCard.tsx:108
-#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:105
+#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:135
 #: res/app/src/ui/notify.ts:8
 msgid "Oops!"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/navigation/NavigationCard.tsx:98
+#: res/app/src/features/control/panes/dashboard/navigation/NavigationCard.tsx:101
 msgid "Open"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:304
+#: res/app/src/features/device-list/columns.tsx:306
 #: res/app/src/features/settings/groups/GroupDevices.tsx:34
 msgid "OpenGL ES version"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:222
+#: res/app/src/features/control/panes/info/InfoPane.tsx:235
 msgid "Orientation"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:275
-#: res/app/src/features/device-list/columns.tsx:276
+#: res/app/src/features/control/panes/info/InfoPane.tsx:291
+#: res/app/src/features/device-list/columns.tsx:278
 #: res/app/src/features/group-list/GroupMembers.tsx:152
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:222
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:239
 #: res/app/src/features/settings/groups/GroupDevices.tsx:18
 msgid "OS"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:43
+#: res/app/src/core/devices/enhance.ts:45
 msgid "Over Voltage"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:44
+#: res/app/src/core/devices/enhance.ts:46
 msgid "Overheat"
 msgstr ""
 
@@ -1360,8 +1396,8 @@ msgstr ""
 msgid "Package"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:144
-#: res/app/src/features/auth/SignInForm.tsx:145
+#: res/app/src/features/auth/SignInForm.tsx:163
+#: res/app/src/features/auth/SignInForm.tsx:164
 #: res/app/src/features/control/panes/automation/StoreAccountCard.tsx:117
 msgid "Password"
 msgstr ""
@@ -1383,28 +1419,28 @@ msgstr ""
 msgid "Pending groups"
 msgstr ""
 
-#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:231
+#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:233
 msgid "Permissions"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:305
+#: res/app/src/features/device-list/columns.tsx:307
 msgid "Phone"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:308
+#: res/app/src/features/device-list/columns.tsx:310
 msgid "Phone ICCID"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:306
+#: res/app/src/features/device-list/columns.tsx:308
 #: res/app/src/features/settings/groups/GroupDevices.tsx:39
 msgid "Phone IMEI"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:307
+#: res/app/src/features/device-list/columns.tsx:309
 msgid "Phone IMSI"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:183
+#: res/app/src/features/control/panes/info/InfoPane.tsx:184
 msgid "Physical Device"
 msgstr ""
 
@@ -1413,19 +1449,20 @@ msgstr ""
 msgid "PID"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:192
+#: res/app/src/features/control/panes/info/InfoPane.tsx:205
 msgid "Place"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:271
+#: res/app/src/features/control/panes/info/InfoPane.tsx:287
+#: res/app/src/features/device-list/columns.tsx:274
 msgid "Platform"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:53
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:54
 msgid "Play/Pause"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:49
+#: res/app/src/features/auth/SignInForm.tsx:62
 msgid "Please enter a valid email"
 msgstr ""
 
@@ -1453,17 +1490,17 @@ msgstr ""
 msgid "Portrait"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:34
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:35
 msgid "Power"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:203
+#: res/app/src/features/control/panes/info/InfoPane.tsx:216
 msgid "Power Source"
 msgstr ""
 
 #: res/app/src/core/devices/enhance.ts:10
-#: res/app/src/core/devices/enhance.ts:23
-#: res/app/src/features/control/ControlPage.tsx:288
+#: res/app/src/core/devices/enhance.ts:24
+#: res/app/src/features/control/ControlPage.tsx:302
 msgid "Preparing"
 msgstr ""
 
@@ -1475,12 +1512,12 @@ msgstr ""
 msgid "Press Get to start logging"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:52
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:53
 msgid "Previous"
 msgstr ""
 
 #: res/app/src/features/group-list/GroupMembers.tsx:215
-#: res/app/src/features/settings/groups/GroupUsers.tsx:24
+#: res/app/src/features/settings/groups/GroupUsers.tsx:31
 #: res/app/src/features/settings/users/UsersSettings.tsx:298
 msgid "Privilege"
 msgstr ""
@@ -1489,8 +1526,8 @@ msgstr ""
 msgid "Processing..."
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:263
-#: res/app/src/features/device-list/columns.tsx:263
+#: res/app/src/features/control/panes/info/InfoPane.tsx:279
+#: res/app/src/features/device-list/columns.tsx:264
 msgid "Product"
 msgstr ""
 
@@ -1502,7 +1539,7 @@ msgstr ""
 msgid "Quaterly"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:298
+#: res/app/src/features/control/panes/info/InfoPane.tsx:315
 msgid "RAM"
 msgstr ""
 
@@ -1512,7 +1549,7 @@ msgid "Read the state from the device"
 msgstr ""
 
 #: res/app/src/core/devices/enhance.ts:11
-#: res/app/src/core/devices/enhance.ts:24
+#: res/app/src/core/devices/enhance.ts:25
 #: res/app/src/features/group-list/columns.tsx:37
 msgid "Ready"
 msgstr ""
@@ -1529,7 +1566,7 @@ msgstr ""
 msgid "Really delete this group?"
 msgstr ""
 
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:123
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:132
 msgid "Really delete this selection of devices?"
 msgstr ""
 
@@ -1554,8 +1591,8 @@ msgstr ""
 msgid "Regex syntax"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:266
-#: res/app/src/features/device-list/columns.tsx:274
+#: res/app/src/features/control/panes/info/InfoPane.tsx:282
+#: res/app/src/features/device-list/columns.tsx:276
 msgid "Released"
 msgstr ""
 
@@ -1563,27 +1600,27 @@ msgstr ""
 msgid "Reload"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:67
+#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:97
 msgid "Remote debug"
 msgstr ""
 
 #: res/app/src/features/control/panes/advanced/PortForwardingCard.tsx:126
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:207
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:256
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:224
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:273
 #: res/app/src/features/settings/groups/GroupDetail.tsx:170
 #: res/app/src/features/settings/groups/GroupDevices.tsx:139
 #: res/app/src/features/settings/groups/GroupDevices.tsx:159
 #: res/app/src/features/settings/groups/GroupList.tsx:192
-#: res/app/src/features/settings/groups/GroupUsers.tsx:120
-#: res/app/src/features/settings/groups/GroupUsers.tsx:98
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:211
+#: res/app/src/features/settings/groups/GroupUsers.tsx:149
+#: res/app/src/features/settings/groups/GroupUsers.tsx:171
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:255
 #: res/app/src/features/settings/keys/AdbKeysCard.tsx:195
 #: res/app/src/features/settings/users/UsersSettings.tsx:283
 #: res/app/src/features/settings/users/UsersSettings.tsx:348
 msgid "Remove"
 msgstr ""
 
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:197
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:214
 msgid "Remove the device selection"
 msgstr ""
 
@@ -1611,17 +1648,17 @@ msgstr ""
 msgid "Repetitions must be > 0 for this Class"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/navigation/NavigationCard.tsx:65
-#: res/app/src/features/settings/general/GeneralSettings.tsx:104
+#: res/app/src/features/control/panes/dashboard/navigation/NavigationCard.tsx:67
+#: res/app/src/features/settings/general/GeneralSettings.tsx:110
 #: res/app/src/ui/ColumnChoice.tsx:87
 msgid "Reset"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/navigation/NavigationCard.tsx:56
+#: res/app/src/features/control/panes/dashboard/navigation/NavigationCard.tsx:58
 msgid "Reset all browser settings"
 msgstr ""
 
-#: res/app/src/features/settings/general/GeneralSettings.tsx:93
+#: res/app/src/features/settings/general/GeneralSettings.tsx:99
 msgid "Reset Settings"
 msgstr ""
 
@@ -1633,19 +1670,19 @@ msgstr ""
 msgid "Restart Device"
 msgstr ""
 
-#: res/app/src/features/control/screen/DeviceScreen.tsx:167
+#: res/app/src/features/control/screen/DeviceScreen.tsx:208
 msgid "Retry"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:51
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:52
 msgid "Rewind"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:237
+#: res/app/src/features/control/panes/info/InfoPane.tsx:250
 msgid "Roaming"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:299
+#: res/app/src/features/control/panes/info/InfoPane.tsx:316
 msgid "ROM"
 msgstr ""
 
@@ -1661,24 +1698,24 @@ msgstr ""
 msgid "Rotate Right"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:77
+#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:81
 msgid "Run"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:33
+#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:49
 msgid "Run the following on your command line to debug the device from your Browser"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:16
-msgid "Runs go-ios commands, e.g. apps --list"
-msgstr ""
-
-#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:32
+#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:48
 msgid "Run the following on your command line to debug the device from your IDE"
 msgstr ""
 
 #: res/app/src/features/settings/keys/AdbKeysCard.tsx:86
 msgid "Run this command to copy the key to your clipboard"
+msgstr ""
+
+#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:16
+msgid "Runs go-ios commands, e.g. apps --list"
 msgstr ""
 
 #: res/app/src/features/control/panes/logs/SaveLogModal.tsx:68
@@ -1713,9 +1750,9 @@ msgstr ""
 msgid "Schedule"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:281
+#: res/app/src/features/device-list/columns.tsx:283
 #: res/app/src/features/group-list/GroupMembers.tsx:153
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:223
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:240
 #: res/app/src/features/settings/groups/GroupDevices.tsx:20
 msgid "Screen"
 msgstr ""
@@ -1724,29 +1761,29 @@ msgstr ""
 msgid "Screen is temporarily unavailable. Please try again."
 msgstr ""
 
-#: res/app/src/features/control/panes/screenshots/ScreenshotsPane.tsx:58
-#: res/app/src/features/control/panes/screenshots/ScreenshotsPane.tsx:75
+#: res/app/src/features/control/panes/screenshots/ScreenshotsPane.tsx:61
+#: res/app/src/features/control/panes/screenshots/ScreenshotsPane.tsx:79
 msgid "Screenshot"
 msgstr ""
 
-#: res/app/src/features/control/ControlPage.tsx:67
+#: res/app/src/features/control/ControlPage.tsx:68
 msgid "Screenshots"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:300
+#: res/app/src/features/control/panes/info/InfoPane.tsx:317
 msgid "SD Card Mounted"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:277
-#: res/app/src/features/device-list/columns.tsx:297
+#: res/app/src/features/control/panes/info/InfoPane.tsx:294
+#: res/app/src/features/device-list/columns.tsx:299
 #: res/app/src/features/group-list/GroupMembers.tsx:154
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:224
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:241
 #: res/app/src/features/settings/groups/GroupDevices.tsx:26
 msgid "SDK"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:37
-#: res/app/src/features/device-list/DeviceListPage.tsx:134
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:38
+#: res/app/src/features/device-list/DeviceListPage.tsx:144
 #: res/app/src/ui/Pager.tsx:38
 msgid "Search"
 msgstr ""
@@ -1757,20 +1794,20 @@ msgstr ""
 msgid "Select all"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:265
-#: res/app/src/features/device-list/columns.tsx:293
+#: res/app/src/features/control/panes/info/InfoPane.tsx:281
+#: res/app/src/features/device-list/columns.tsx:295
 #: res/app/src/features/group-list/GroupMembers.tsx:151
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:221
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:238
 #: res/app/src/features/settings/groups/GroupConflicts.tsx:12
 #: res/app/src/features/settings/groups/GroupDevices.tsx:16
 msgid "Serial"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:87
+#: res/app/src/features/auth/SignInForm.tsx:106
 msgid "Server error. Check log output."
 msgstr ""
 
-#: res/app/src/features/settings/devices/DevicesSettings.tsx:171
+#: res/app/src/features/settings/devices/DevicesSettings.tsx:188
 msgid "Set filters for device removing"
 msgstr ""
 
@@ -1782,18 +1819,18 @@ msgstr ""
 msgid "Set groups quotas for new users"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/apps/AppsCard.tsx:34
+#: res/app/src/features/control/panes/dashboard/apps/AppsCard.tsx:31
 #: res/app/src/features/settings/SettingsPage.tsx:56
 #: res/app/src/features/settings/SettingsPage.tsx:79
-#: res/app/src/ui/AppLayout.tsx:215
+#: res/app/src/ui/AppLayout.tsx:218
 msgid "Settings"
 msgstr ""
 
-#: res/app/src/features/settings/general/GeneralSettings.tsx:101
+#: res/app/src/features/settings/general/GeneralSettings.tsx:107
 msgid "Settings cleared"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:46
+#: res/app/src/features/control/panes/dashboard/shell/ShellCard.tsx:49
 msgid "Shell"
 msgstr ""
 
@@ -1810,11 +1847,11 @@ msgstr ""
 msgid "Sign In"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:97
+#: res/app/src/features/auth/SignInForm.tsx:116
 msgid "Sign in to continue"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:97
+#: res/app/src/features/auth/SignInForm.tsx:116
 msgid "Sign in with your LDAP account"
 msgstr ""
 
@@ -1822,40 +1859,48 @@ msgstr ""
 msgid "Sign Out"
 msgstr ""
 
+#: res/app/src/features/control/panes/info/zebrunner-network.ts:19
+msgid "Signal"
+msgstr ""
+
 #: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:32
 msgid "Silent Mode"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:244
+#: res/app/src/features/control/panes/info/InfoPane.tsx:259
 msgid "SIM"
 msgstr ""
 
-#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:229
-#: res/app/src/features/control/panes/info/InfoPane.tsx:216
+#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:231
+#: res/app/src/features/control/panes/info/InfoPane.tsx:229
 msgid "Size"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:95
+#: res/app/src/features/auth/SignInForm.tsx:114
 msgid "Smartphone Test Farm"
 msgstr ""
 
-#: res/app/src/ui/AppLayout.tsx:109
+#: res/app/src/ui/AppLayout.tsx:110
 msgid "Socket connection was lost"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:33
+#: res/app/src/core/devices/enhance.ts:35
 msgid "Someone stole your device."
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:32
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:33
 msgid "Special Keys"
+msgstr ""
+
+#: res/app/src/features/control/panes/info/zebrunner-network.ts:18
+msgid "SSID"
 msgstr ""
 
 #: res/app/src/core/common.ts:30
 msgid "Standard"
 msgstr ""
 
-#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:90
+#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:120
 msgid "Start"
 msgstr ""
 
@@ -1874,14 +1919,14 @@ msgstr ""
 msgid "Starting date >= Expiration date"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:204
-#: res/app/src/features/device-list/columns.tsx:238
+#: res/app/src/features/control/panes/info/InfoPane.tsx:217
+#: res/app/src/features/device-list/columns.tsx:239
 #: res/app/src/features/group-list/columns.tsx:51
 msgid "Status"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:54
-#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:79
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:55
+#: res/app/src/features/control/panes/dashboard/remote-debug/RemoteDebugCard.tsx:109
 #: res/app/src/features/control/panes/logs/LogsPane.tsx:95
 msgid "Stop"
 msgstr ""
@@ -1904,11 +1949,11 @@ msgstr ""
 msgid "Store Account"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:239
+#: res/app/src/features/control/panes/info/InfoPane.tsx:252
 msgid "Sub Type"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:36
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:37
 msgid "Switch Charset"
 msgstr ""
 
@@ -1917,11 +1962,11 @@ msgstr ""
 msgid "Tag"
 msgstr ""
 
-#: res/app/src/features/control/panes/screenshots/ScreenshotsPane.tsx:68
+#: res/app/src/features/control/panes/screenshots/ScreenshotsPane.tsx:71
 msgid "Take Screenshot"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:206
+#: res/app/src/features/control/panes/info/InfoPane.tsx:219
 msgid "Temperature"
 msgstr ""
 
@@ -1931,7 +1976,7 @@ msgstr ""
 msgid "Text"
 msgstr ""
 
-#: res/app/src/features/control/screen/DeviceScreen.tsx:163
+#: res/app/src/features/control/screen/DeviceScreen.tsx:199
 msgid "The current view is marked secure and cannot be viewed remotely."
 msgstr ""
 
@@ -2087,7 +2132,7 @@ msgstr ""
 msgid "The URI passed in is invalid."
 msgstr ""
 
-#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:265
+#: res/app/src/features/control/panes/explorer/ExplorerPane.tsx:267
 msgid "This folder is empty"
 msgstr ""
 
@@ -2105,7 +2150,7 @@ msgstr ""
 msgid "Tip:"
 msgstr ""
 
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:61
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:90
 msgid "Title"
 msgstr ""
 
@@ -2129,16 +2174,17 @@ msgstr ""
 msgid "True"
 msgstr ""
 
-#: res/app/src/features/control/ControlPage.tsx:118
+#: res/app/src/features/control/ControlPage.tsx:113
+#: res/app/src/features/control/TemporarilyUnavailableModal.tsx:27
 #: res/app/src/ui/modals.tsx:141
 msgid "Try to reconnect"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:238
+#: res/app/src/features/control/panes/info/InfoPane.tsx:251
 msgid "Type"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:22
+#: res/app/src/core/devices/enhance.ts:23
 #: res/app/src/core/devices/enhance.ts:9
 msgid "Unauthorized"
 msgstr ""
@@ -2156,16 +2202,16 @@ msgstr ""
 msgid "Uninstall"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:84
-#: res/app/src/core/devices/enhance.ts:88
+#: res/app/src/core/devices/enhance.ts:86
+#: res/app/src/core/devices/enhance.ts:90
 msgid "Unknown"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:92
+#: res/app/src/core/devices/enhance.ts:94
 msgid "Unknown reason."
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:45
+#: res/app/src/core/devices/enhance.ts:47
 msgid "Unspecified Failure"
 msgstr ""
 
@@ -2183,7 +2229,7 @@ msgstr ""
 msgid "Usable Devices"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:50
+#: res/app/src/core/devices/enhance.ts:52
 msgid "USB"
 msgstr ""
 
@@ -2191,7 +2237,7 @@ msgstr ""
 msgid "Use"
 msgstr ""
 
-#: res/app/src/features/device-list/columns.tsx:330
+#: res/app/src/features/device-list/columns.tsx:332
 #: res/app/src/features/user/UserPage.tsx:46
 #: res/app/src/features/user/UserPage.tsx:88
 msgid "User"
@@ -2220,15 +2266,15 @@ msgstr ""
 msgid "Users"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:25
+#: res/app/src/core/devices/enhance.ts:26
 msgid "Using"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:236
+#: res/app/src/features/control/panes/info/InfoPane.tsx:249
 msgid "Using Fallback"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:276
+#: res/app/src/features/control/panes/info/InfoPane.tsx:293
 msgid "Version"
 msgstr ""
 
@@ -2240,19 +2286,19 @@ msgstr ""
 msgid "Vibrate Mode"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:207
+#: res/app/src/features/control/panes/info/InfoPane.tsx:220
 msgid "Voltage"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:41
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:42
 msgid "Volume"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:44
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:45
 msgid "Volume Down"
 msgstr ""
 
-#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:45
+#: res/app/src/features/control/panes/advanced/AdvancedInputCard.tsx:46
 msgid "Volume Up"
 msgstr ""
 
@@ -2271,11 +2317,11 @@ msgstr ""
 msgid "Warning"
 msgstr ""
 
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:88
+#: res/app/src/features/settings/keys/AccessTokensCard.tsx:130
 msgid "Warning:"
 msgstr ""
 
-#: res/app/src/ui/AppLayout.tsx:269
+#: res/app/src/ui/AppLayout.tsx:272
 msgid "Web"
 msgstr ""
 
@@ -2283,35 +2329,36 @@ msgstr ""
 msgid "Weekly"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:219
+#: res/app/src/features/control/panes/info/InfoPane.tsx:232
 msgid "Width"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:79
-#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:124
-#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:134
+#: res/app/src/core/devices/enhance.ts:81
+#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:126
+#: res/app/src/features/control/panes/automation/DeviceSettingsCard.tsx:137
+#: res/app/src/features/control/panes/automation/zebrunner-ios-settings.tsx:101
 #: res/app/src/features/control/panes/dashboard/apps/AppsCard.tsx:46
-#: res/app/src/features/control/panes/info/InfoPane.tsx:41
+#: res/app/src/features/control/panes/info/InfoPane.tsx:42
 msgid "WiFi"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:80
+#: res/app/src/core/devices/enhance.ts:82
 msgid "WiMAX"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:51
+#: res/app/src/core/devices/enhance.ts:53
 msgid "Wireless"
 msgstr ""
 
-#: res/app/src/features/settings/groups/GroupUsers.tsx:148
+#: res/app/src/features/settings/groups/GroupUsers.tsx:200
 msgid "Write a mail to the available user selection"
 msgstr ""
 
-#: res/app/src/features/settings/groups/GroupUsers.tsx:108
+#: res/app/src/features/settings/groups/GroupUsers.tsx:159
 msgid "Write a mail to the group user selection"
 msgstr ""
 
-#: res/app/src/features/auth/SignInForm.tsx:163
+#: res/app/src/features/auth/SignInForm.tsx:182
 msgid "Write a mail to the support team"
 msgstr ""
 
@@ -2328,11 +2375,11 @@ msgstr ""
 msgid "Write an email to the user selection"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:224
+#: res/app/src/features/control/panes/info/InfoPane.tsx:237
 msgid "X DPI"
 msgstr ""
 
-#: res/app/src/features/control/panes/info/InfoPane.tsx:225
+#: res/app/src/features/control/panes/info/InfoPane.tsx:238
 msgid "Y DPI"
 msgstr ""
 
@@ -2340,7 +2387,7 @@ msgstr ""
 msgid "Yearly"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:97
+#: res/app/src/core/devices/enhance.ts:99
 msgid "Yes"
 msgstr ""
 
@@ -2348,26 +2395,6 @@ msgstr ""
 msgid "You"
 msgstr ""
 
-#: res/app/src/core/devices/enhance.ts:32
+#: res/app/src/core/devices/enhance.ts:34
 msgid "You (or someone else) kicked the device."
-msgstr ""
-
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:57
-msgid "Does not expire"
-msgstr ""
-
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:101
-msgid "Empty: the token does not expire"
-msgstr ""
-
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:61
-msgid "Expired {{date}}"
-msgstr ""
-
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:62
-msgid "Expires {{date}}"
-msgstr ""
-
-#: res/app/src/features/settings/keys/AccessTokensCard.tsx:100
-msgid "Expires in (days)"
 msgstr ""

@@ -292,6 +292,13 @@ Using cURL:
 curl -X POST -H "Authorization: Bearer YOUR-TOKEN-HERE" https://stf.example.org/api/v1/user/devices/{serial}/remoteConnect
 ```
 
+Fork (Zebrunner): the remote debug accepts connections from the address of the client of this request only (and of the other requests of the user while holding the device, see [ZEBRUNNER.md](../ZEBRUNNER.md#remote-debug)), and is encrypted with TLS (adb of platform-tools 30.0.0 or later). A client that asks on behalf of another host gives the addresses of that host in the body, up to 8 IP addresses:
+
+```bash
+curl -X POST -H "Authorization: Bearer YOUR-TOKEN-HERE" -H "Content-Type: application/json" \
+  -d '{"addresses": ["203.0.113.7"]}' https://stf.example.org/api/v1/user/devices/{serial}/remoteConnect
+```
+
 Using Node.js:
 
 ```js
