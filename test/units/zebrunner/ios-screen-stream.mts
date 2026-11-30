@@ -93,8 +93,14 @@ describe('zebrunner: iOS screen stream', function() {
   var servers: wsModule.WebSocketServer[] = []
   var unavailable: unknown[] = []
   var stopped = 0
+  var OWNER = 'owner@example.com'
   // the group plugin of the device: the test emits its leave
-  var group = new EventEmitter()
+  var group = Object.assign(new EventEmitter(), {
+    // the owner of the device, the screen tickets are for this user
+    get: function() {
+      return Promise.resolve({email: OWNER})
+    }
+  })
   var token = zebrunnerNodes.generateNodeToken('node-1')
   var savedToken = process.env.STF_NODE_TOKEN
 
@@ -303,6 +309,12 @@ describe('zebrunner: iOS screen stream', function() {
     return found ? found.address : null
   }
 
+  function ticketFor(port: number, email: string): string {
+    return zebrunnerNodes.screenTicket(
+      zebrunnerNodes.sha256(token), 'udid', port, {email: email, admin: false}
+    )!
+  }
+
   function outcome(ws: wsModule.WebSocket): Promise<string> {
     return new Promise(function(resolve) {
       ws.on('open', function() {
@@ -327,19 +339,22 @@ describe('zebrunner: iOS screen stream', function() {
     expect(await outcome(new wsModule.WebSocket(url))).to.equal('401')
     var forged = {[zebrunnerNodes.SCREEN_TICKET_HEADER]: 'v1.9999999999.' + 'a'.repeat(64)}
     expect(await outcome(new wsModule.WebSocket(url, {headers: forged}))).to.equal('401')
-    var other = zebrunnerNodes.screenTicket(zebrunnerNodes.sha256(token), 'udid', screenPort + 1)!
+    var other = ticketFor(screenPort + 1, OWNER)
     var wrongPort = {[zebrunnerNodes.SCREEN_TICKET_HEADER]: other}
     expect(await outcome(new wsModule.WebSocket(url, {headers: wrongPort}))).to.equal('401')
-    var ticket = zebrunnerNodes.screenTicket(zebrunnerNodes.sha256(token), 'udid', screenPort)!
-    var valid = {[zebrunnerNodes.SCREEN_TICKET_HEADER]: ticket}
+    var notOwner = {[zebrunnerNodes.SCREEN_TICKET_HEADER]: ticketFor(screenPort, 'b@example.com')}
+    expect(await outcome(new wsModule.WebSocket(url, {headers: notOwner}))).to.equal('401')
+    var valid = {[zebrunnerNodes.SCREEN_TICKET_HEADER]: ticketFor(screenPort, OWNER)}
     expect(await outcome(new wsModule.WebSocket(url, {headers: valid}))).to.equal('open')
+    // once only
+    expect(await outcome(new wsModule.WebSocket(url, {headers: valid}))).to.equal('401')
   })
   it('should close the screen of a user when the user leaves the device', async function() {
     var address = lanAddress()
     if (!address) {
       this.skip()
     }
-    var ticket = zebrunnerNodes.screenTicket(zebrunnerNodes.sha256(token), 'udid', screenPort)!
+    var ticket = ticketFor(screenPort, OWNER)
     var ws = new wsModule.WebSocket('ws://' + address + ':' + screenPort, {
       headers: {[zebrunnerNodes.SCREEN_TICKET_HEADER]: ticket}
     })
