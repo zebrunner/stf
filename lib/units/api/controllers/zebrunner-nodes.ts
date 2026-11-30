@@ -31,6 +31,7 @@ import zebrunnerNodes, {
 , type ScreenTarget
 } from '../../../util/zebrunner-nodes.js'
 import {INTERNAL_TOKEN_HEADER} from '../../../util/zebrunner-nodes-client.js'
+import {DEVICE_NOTE_MAX_LENGTH, cleanDeviceNote} from '../../../util/zebrunner-device-note.js'
 import type {DeviceDocument} from '../../../types/stf.js'
 import type {ApiRequest, NodesOptions} from '../../../types/units-api.js'
 import wire from '../../../wire/index.js'
@@ -609,7 +610,7 @@ function getNodeSelf(req: Request, res: Response) {
 }
 
 // the longest note a node sets on its device, the rest of the message is cut
-export const NODE_NOTE_MAX_LENGTH = 2000
+export const NODE_NOTE_MAX_LENGTH = DEVICE_NOTE_MAX_LENGTH
 
 // The update of PUT /nodes/self/devices/{serial}, also wrapped in device (the form of Appium): a
 // note and the status Unhealthy only, null when the body has neither or anything else
@@ -626,7 +627,7 @@ export function nodeDeviceUpdate(payload: unknown): {note?: string, unhealthy: b
     if (typeof fields.note !== 'string') {
       return null
     }
-    update.note = fields.note.slice(0, NODE_NOTE_MAX_LENGTH)
+    update.note = cleanDeviceNote(fields.note.slice(0, NODE_NOTE_MAX_LENGTH))!
     known++
   }
   if (Object.hasOwn(fields, 'status')) {

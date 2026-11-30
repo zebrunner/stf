@@ -180,6 +180,20 @@ describe('zebrunner: device API', function() {
       expect(dbapi.setDeviceNote.calledOnceWith('serial', 'n')).to.equal(true)
     })
 
+    it('should store a clean note and refuse one that is too long or not a text', async function() {
+      var reply = await call('putDeviceBySerial', {
+        serial: 'serial', device: {note: ' a\u0000b\u202ec\nd '}
+      })
+      expect(reply.code).to.equal(200)
+      expect(dbapi.setDeviceNote.calledOnceWith('serial', 'abc d')).to.equal(true)
+      dbapi.setDeviceNote.resetHistory()
+      reply = await call('putDeviceBySerial', {serial: 'serial', device: {note: 'x'.repeat(2001)}})
+      expect(reply.code).to.equal(400)
+      reply = await call('putDeviceBySerial', {serial: 'serial', device: {note: 5}})
+      expect(reply.code).to.equal(400)
+      expect(dbapi.setDeviceNote.called).to.equal(false)
+    })
+
     it('should answer 404 for an unknown device', async function() {
       dbapi.loadDeviceBySerial.resolves(null)
       expect((await putStatus('offline')).code).to.equal(404)
