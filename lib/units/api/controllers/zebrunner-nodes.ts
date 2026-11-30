@@ -499,6 +499,9 @@ export function screenDecision(
   return {allowed: true, reason: `bound to node "${node.label}"`}
 }
 
+// the use of the v1 screen tickets was logged
+var v1Warned = false
+
 function getScreenAuth(req: Request, res: Response) {
   var user = req.user
   if (!user) {
@@ -518,7 +521,22 @@ function getScreenAuth(req: Request, res: Response) {
       )
       return res.status(403).end()
     }
-    var ticket = zebrunnerNodes.screenTicket(node!.tokenHash, target!.serial, target!.port)
+    // Fork (Zebrunner): the ticket is for this user, once (lib/util/zebrunner-nodes.ts): the device
+    // unit takes it for the owner of the device then, or for an admin who does not use it
+    if (zebrunnerNodes.v1Tickets() && !v1Warned) {
+      v1Warned = true
+      log.warn(
+        'STF_SCREEN_TICKET_V1=true: the screen tickets are the reusable ones of the earlier ' +
+        'nodes (60 s, any user); remove it once every node runs this version'
+      )
+    }
+    var owner = Boolean(device!.owner && device!.owner.email === user.email)
+    var ticket = zebrunnerNodes.screenTicket(
+      node!.tokenHash
+    , target!.serial
+    , target!.port
+    , {email: user.email, admin: !owner}
+    )
     if (!ticket) {
       log.error(
         'Refused the screen of %s: node "%s" has no token hash', target!.serial, node!.label

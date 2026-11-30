@@ -73,7 +73,7 @@ export default syrup.serial()
   , minicap: Minicap
   , display: Display
   , screenOptions: ScreenOptions
-  , group: import('events').EventEmitter
+  , group: import('events').EventEmitter & {get(): PromiseLike<{email: string}>}
   ) {
     var log = logger.createLogger('device:plugins:screen:stream')
     log.info('ScreenGrabber option set to %s', options.screenGrabber)
@@ -512,21 +512,13 @@ export default syrup.serial()
       var wss = new WebSocketServer({
         port: screenOptions.publicPort
       , perMessageDeflate: false
-      , verifyClient: function(info: {req: import('http').IncomingMessage}) {
-          var allowed = zebrunnerNodes.screenClientAllowed(
-            info.req
-          , process.env.STF_NODE_TOKEN
-          , options.serial
-          , screenOptions.publicPort
-          )
-          if (!allowed) {
-            log.warn(
-              'Refused the screen to %s: no valid screen ticket'
-            , info.req.socket.remoteAddress
-            )
-          }
-          return allowed
-        }
+        // the ticket is taken once, for the owner of the device then or an admin
+      , verifyClient: zebrunnerNodes.screenVerifier(
+          options.serial
+        , screenOptions.publicPort
+        , group
+        , log.warn.bind(log)
+        )
       })
 
       var listeningListener: () => void, errorListener: (err: Error) => void

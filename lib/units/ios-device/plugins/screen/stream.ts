@@ -48,21 +48,13 @@ export default syrup.serial()
     // host of the network of the node (lib/util/zebrunner-nodes.ts)
     var wss = new WebSocketServer({
       port: options.screenPort
-    , verifyClient: function(info: {req: import('http').IncomingMessage}) {
-        var allowed = zebrunnerNodes.screenClientAllowed(
-          info.req
-        , process.env.STF_NODE_TOKEN
-        , options.serial
-        , options.screenPort
-        )
-        if (!allowed) {
-          log.warn(
-            'Refused the screen to %s: no valid screen ticket'
-          , info.req.socket.remoteAddress
-          )
-        }
-        return allowed
-      }
+      // the ticket is taken once, for the owner of the device then or an admin
+    , verifyClient: zebrunnerNodes.screenVerifier(
+        options.serial
+      , options.screenPort
+      , group
+      , log.warn.bind(log)
+      )
     })
     var targetUrl = iosutil.getUri(options.wdaHost, options.mjpegPort || options.connectPort)
 
