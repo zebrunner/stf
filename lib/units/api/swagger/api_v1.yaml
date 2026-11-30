@@ -1146,6 +1146,12 @@ paths:
           description: Device identifier (serial)
           required: true
           type: string
+        - name: options
+          in: body
+          description: Remote debug options; the client address of the request is always accepted
+          required: false
+          schema:
+            $ref: "#/definitions/RemoteConnectPayload"
       responses:
         "200":
           description: Remote debug URL
@@ -1550,6 +1556,12 @@ paths:
           description: Device Serial
           required: true
           type: string
+        - name: options
+          in: body
+          description: Remote debug options; the client address of the request is always accepted
+          required: false
+          schema:
+            $ref: "#/definitions/RemoteConnectPayload"
       responses:
         "200":
           description: Remote Connect User Device Request Status
@@ -3151,6 +3163,18 @@ definitions:
         type: string
       remoteConnectUrl:
         type: string
+  RemoteConnectPayload:
+    description: >
+      Fork (Zebrunner): the remote debug accepts connections from the addresses of the user only
+      (ZEBRUNNER.md#remote-debug): the client of the request, and these addresses, e.g. the host
+      that runs adb when another host asks for the remote debug
+    properties:
+      addresses:
+        description: IP addresses (no networks), up to 8
+        type: array
+        maxItems: 8
+        items:
+          type: string
   AddUserDevicePayload:
     description: payload object for adding device to user
     required:

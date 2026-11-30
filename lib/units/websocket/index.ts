@@ -71,6 +71,7 @@ import {guardSocket} from '../../util/zebrunner-guard.js'
 import {channelGuard} from './zebrunner-channels.js'
 import zebrunnerSession from '../../util/zebrunner-session.js'
 import accessTokens from '../../util/zebrunner-access-tokens.js'
+import {deviceNoteHandler} from '../../util/zebrunner-device-note.js'
 
 var request = Promise.promisifyAll(cypressRequest) as unknown as PromisifiedRequest
 var adb = adbutil()
@@ -448,6 +449,14 @@ export default function(options: WebsocketOptions) {
         , fingerprint: message.fingerprint
         })
       })
+      // Fork (Zebrunner): the remote debug of a device of the user refused a connection from an
+      // address that is not one of the user (lib/units/device/plugins/connect.ts)
+      .on(wire.ConnectRefusedMessage, function(channel, message) {
+        socket.emit('device.connect.refused', {
+          serial: message.serial
+        , address: message.address
+        })
+      })
       .on(wire.LeaveGroupMessage, function(channel, message) {
         socket.emit('device.change', {
           important: true
@@ -591,11 +600,10 @@ export default function(options: WebsocketOptions) {
         // Global messages for all clients using socket.io
         //
         // Device note
-        .on('device.note', function(data) {
-          return dbapi.setDeviceNote(data.serial, data.note)
-            .then(function() {
-              return dbapi.loadDevice(user.groups.subscribed, data.serial)
-            })
+        // Fork (Zebrunner): an admin or the user of the device only, a clean text
+        // (lib/util/zebrunner-device-note.ts)
+        .on('device.note', deviceNoteHandler(log, user, dbapi, function(serial) {
+          return dbapi.loadDevice(user.groups.subscribed, serial)
             .then(function(cursor) {
               if (cursor) {
                 cursor.next(function(err, device) {
@@ -611,7 +619,7 @@ export default function(options: WebsocketOptions) {
                 })
               }
             })
-        })
+        }))
         // Client specific messages
         //
         // Settings
@@ -1201,11 +1209,12 @@ export default function(options: WebsocketOptions) {
               return []
             })
             .then(function(adbPublicKeys) {
+              // Fork (Zebrunner): the address of this browser joins the allowlist of the remote debug
               push.send([
                 channel
               , wireutil.transaction(
                   responseChannel
-                , new wire.ConnectStartMessage(user.email, adbPublicKeys)
+                , new wire.ConnectStartMessage(user.email, adbPublicKeys, [user.ip])
                 )
               ])
             })

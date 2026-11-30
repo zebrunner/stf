@@ -254,6 +254,97 @@ describe('zebrunner: node keys and tokens of the server units', function() {
       expect(received.sort()).to.deep.equal(['enrolled', 'units'])
     })
 
+    // the configuration of a triproxy: the server, the key of the server units, the nodes of the API
+    function triproxy() {
+      return zmqcurve.config({
+        STF_ZMQ_CURVE_SERVER_SECRET_KEY: server.secretKey
+      , STF_ZMQ_CURVE_SECRET_KEY: units.secretKey
+      , STF_NODES_API_URL: api.origin
+      , STF_STORAGE_TOKEN: INTERNAL
+      })
+    }
+
+    it('should end the open connections of a node once it is revoked', async function() {
+      api.keys = {allowed: [enrolled.publicKey, revoked.publicKey], denied: []}
+      var received: string[] = []
+      var pull = socket('pull', triproxy())
+      pull.on('message', function(message: Buffer) {
+        received.push(message.toString())
+      })
+      // a wildcard address, as in the triproxies: it is unbound by its real endpoint
+      var port = await freePort()
+      pull.bindSync(`tcp://*:${port}`)
+      var endpoint = `tcp://127.0.0.1:${port}`
+      await delay(300)
+
+      var unitsPush = socket('push', client(units)).connect(endpoint)
+      var enrolledPush = socket('push', client(enrolled)).connect(endpoint)
+      var revokedPush = socket('push', client(revoked)).connect(endpoint)
+      unitsPush.send('units 1')
+      enrolledPush.send('enrolled 1')
+      revokedPush.send('revoked 1')
+      await delay(1000)
+      expect(received.sort()).to.deep.equal(['enrolled 1', 'revoked 1', 'units 1'])
+
+      // a new node only: the open connections stay
+      var rebinds = zmqcurve.nodeRebinds()
+      zmqcurve.setNodeKeys({
+        allowed: [enrolled.publicKey, revoked.publicKey, zmqcurve.generateKeyPair().publicKey]
+      , denied: []
+      })
+      expect(zmqcurve.nodeRebinds()).to.equal(rebinds)
+
+      // the revocation ends the open connection of its key, the others connect again
+      zmqcurve.setNodeKeys({allowed: [enrolled.publicKey], denied: [revoked.publicKey]})
+      expect(zmqcurve.nodeRebinds()).to.equal(rebinds + 1)
+      await zmqcurve.nodeRebindsDone()
+      await delay(1000)
+      unitsPush.send('units 2')
+      enrolledPush.send('enrolled 2')
+      revokedPush.send('revoked 2')
+      await delay(1500)
+      expect(received.sort()).to.deep.equal([
+        'enrolled 1', 'enrolled 2', 'revoked 1', 'units 1', 'units 2'
+      ])
+    })
+
+    it('should end the subscriptions of a node enrolled again with a new key', async function() {
+      api.keys = {allowed: [enrolled.publicKey], denied: []}
+      var pub = socket('pub', triproxy())
+      var port = await freePort()
+      // bound asynchronously without a callback, as the triproxies do
+      pub.bind(`tcp://*:${port}`)
+      var endpoint = `tcp://127.0.0.1:${port}`
+      await delay(300)
+
+      var got: Record<string, string[]> = {units: [], enrolled: []}
+      ;[['units', units], ['enrolled', enrolled]].forEach(function([name, keys]) {
+        var sub = socket('sub', client(keys as {secretKey: string}))
+        sub.subscribe('')
+        sub.on('message', function(message: Buffer) {
+          got[name as string]!.push(message.toString())
+        })
+        sub.connect(endpoint)
+      })
+      await delay(1000)
+      pub.send('one')
+      await delay(500)
+      expect(got).to.deep.equal({units: ['one'], enrolled: ['one']})
+
+      // enrolled again: the old key is retired
+      zmqcurve.setNodeKeys({allowed: [revoked.publicKey], denied: [enrolled.publicKey]})
+      await zmqcurve.nodeRebindsDone()
+      var start = Date.now()
+      // the server units subscribe again once they connected again (a moment: ZMQ_RECONNECT_IVL)
+      while (!got.units!.includes('two') && Date.now() - start < 5000) {
+        pub.send('two')
+        await delay(100)
+      }
+      await delay(500)
+      expect(got.units).to.include('two')
+      expect(got.enrolled).to.deep.equal(['one'])
+    })
+
     it('should keep the nodes out of the DEALER sockets of the server units', async function() {
       api.keys = {allowed: [enrolled.publicKey], denied: []}
       var endpoint = `tcp://127.0.0.1:${await freePort()}`
