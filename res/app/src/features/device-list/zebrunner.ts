@@ -52,3 +52,11 @@ export function useStoredScrollPosition(ref: RefObject<HTMLDivElement | null>): 
     return () => content.removeEventListener('scroll', saveScroll)
   }, [ref])
 }
+
+// The note of a device (lib/util/zebrunner-device-note.ts): an admin or the user of the device sets
+// it, at most DEVICE_NOTE_MAX_LENGTH characters; the cell renders it as text
+export const DEVICE_NOTE_MAX_LENGTH = 2000
+
+export function canEditNote(device: {using?: boolean}, admin: boolean): boolean {
+  return admin || Boolean(device.using)
+}
