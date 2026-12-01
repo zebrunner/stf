@@ -581,7 +581,7 @@ The `make` targets are thin wrappers over the npm scripts. They run `npm ci` fir
 
 [![Nightly CI](https://github.com/zebrunner/stf/actions/workflows/ci.yml/badge.svg?event=schedule)](https://github.com/zebrunner/stf/actions/workflows/ci.yml?query=event%3Aschedule)
 
-- CI runs on PRs and pushes to `develop`/`master`, not for a change of documentation only (`**.md`, `doc/**`, `LICENSE`, `.github/ISSUE_TEMPLATE/**`). Build, lint, unit, component, integration and Compose run on every one of them; the device legs (Android emulators, iOS simulators) depend on the event:
+- CI runs on every PR (its jobs `Build`, `Lint, unit and component tests` and `Report` are the required checks of `develop`, so a PR of documentation only runs it too) and on pushes to `develop`/`master` that do not change documentation only (`**.md`, `doc/**`, `LICENSE`, `.github/ISSUE_TEMPLATE/**`). Build, lint, unit, component, integration and Compose run on every one of them; the device legs (Android emulators, iOS simulators) depend on the event:
 
   | Event | Android legs | iOS legs |
   | --- | --- | --- |
