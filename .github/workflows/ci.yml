@@ -4,9 +4,10 @@ name: CI
 # request runs the iOS legs only when it changes an iOS file (ios.paths of
 # .github/zebrunner-ci.json) or has the label ci:ios, whose labeled event runs CI
 # again (zebrunner-ci-ios-label.yml; ZEBRUNNER.md#ci)
+# Fork (Zebrunner): every pull request runs it, also one of the docs only: its jobs are the required checks of
+# develop, a pull request without them would never be mergeable (the push keeps its paths-ignore)
 on:
   pull_request:
-    paths-ignore: ['**.md', 'doc/**', 'LICENSE', '.github/ISSUE_TEMPLATE/**']
   push:
     branches: [master, develop]
     paths-ignore: ['**.md', 'doc/**', 'LICENSE', '.github/ISSUE_TEMPLATE/**']
