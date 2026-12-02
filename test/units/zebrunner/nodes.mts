@@ -95,7 +95,7 @@ describe('zebrunner: nodes', function() {
       expect(zebrunnerNodes.normalizeAddress('10.0.0.5')).to.equal('10.0.0.5')
       expect(zebrunnerNodes.normalizeAddress('192.168.1.255')).to.equal('192.168.1.255')
       expect(zebrunnerNodes.normalizeAddress('Mac-Mini-1.LAN')).to.equal('mac-mini-1.lan')
-      expect(zebrunnerNodes.normalizeAddress('farm-node-1')).to.equal('farm-node-1')
+      expect(zebrunnerNodes.normalizeAddress('host-2')).to.equal('host-2')
       expect(zebrunnerNodes.normalizeAddress('8.8.8.8')).to.equal('8.8.8.8')
     })
 
