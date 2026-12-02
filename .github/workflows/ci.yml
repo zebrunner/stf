@@ -45,6 +45,13 @@ env:
   CACHE_EPOCH: v3
 
 jobs:
+  # Fork (Zebrunner): no value of a real farm in the files, the commits and the pull request
+  # (README.md#the-private-values of zebrunner/mcloud-conventions)
+  private-values:
+    uses: zebrunner/mcloud-conventions/.github/workflows/private-values.yml@v1
+    secrets:
+      patterns: ${{ secrets.MCLOUD_PRIVATE_PATTERNS }}
+
   # Reads .github/android-matrix.json so the matrix and the report's coverage
   # check cannot drift apart.
   # Fork (Zebrunner): and the iOS matrix of .github/zebrunner-ci.json (the plan
