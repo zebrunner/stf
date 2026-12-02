@@ -331,7 +331,7 @@ function trace(process: string, message: string): string {
   return JSON.stringify({pid: 50, filename: '/usr/sbin/' + process, message: message})
 }
 
-var WIFI_LINK = trace('wifid', '__WiFiLQAMgrLogStats(SOLVD_DEMO:Stationary): ' +
+var WIFI_LINK = trace('wifid', '__WiFiLQAMgrLogStats(LAB_WIFI:Stationary): ' +
   'InfraUptime:2235.8secs Channel: 36 Bandwidth: 40Mhz Rssi: -32 {-30 0} Cca: 83 (S:0 O:0 I:0) ' +
   'Snr: 29 BcnPer: 0.0% (22)')
 var WIFI_RELAY = trace('symptomsd', 'StateRelay for type 3: WiFi (active/primary/constrained-no/' +
@@ -357,7 +357,7 @@ describe('zebrunner: ios-device network', function() {
     expect(collector.network()).to.deep.equal({
       connected: true
     , type: 'WIFI'
-    , wifi: {ssid: 'SOLVD_DEMO', channel: 36, bandwidth: 40, rssi: -32, snr: 29}
+    , wifi: {ssid: 'LAB_WIFI', channel: 36, bandwidth: 40, rssi: -32, snr: 29}
     })
   })
 

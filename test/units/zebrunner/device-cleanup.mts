@@ -557,11 +557,11 @@ describe('zebrunner: the cleanup of a device', function() {
     it('should read the saved Wi-Fi networks', function() {
       var stdout = [
         'Network Id      SSID                         Security type'
-      , '0            SOLVD_DEMO                       wpa2-psk'
+      , '0            LAB_WIFI                       wpa2-psk'
       , '3            My Home Wi-Fi                    open'
       ].join('\n') + '\n'
       expect(parseWifiNetworks(stdout)).to.deep.equal([
-        {id: '0', ssid: 'SOLVD_DEMO', security: 'wpa2-psk'}
+        {id: '0', ssid: 'LAB_WIFI', security: 'wpa2-psk'}
       , {id: '3', ssid: 'My Home Wi-Fi', security: 'open'}
       ])
       // Android 16: a line per security type of a network
@@ -633,7 +633,7 @@ describe('zebrunner: the cleanup of a device', function() {
       return {
         global: {adb_enabled: '1'}
       , secure: {accessibility_enabled: '0'}
-      , wifi: [{id: '0', ssid: 'SOLVD_DEMO', security: 'wpa2-psk'}]
+      , wifi: [{id: '0', ssid: 'LAB_WIFI', security: 'wpa2-psk'}]
       , folders: {'/sdcard/Download': [], '/sdcard/DCIM': []}
       , admins: ['com.hmdm.launcher/.AdminReceiver']
       , accounts: []
@@ -776,7 +776,7 @@ describe('zebrunner: the cleanup of a device', function() {
         'com.hmdm.launcher/.Accessibility:com.user.keylogger/.Svc$Inner'
       state.secure.accessibility_enabled = '1'
       state.wifi.push({id: '4', ssid: 'Attacker AP', security: 'open'})
-      state.wifi.push({id: '5', ssid: 'SOLVD_DEMO', security: 'open'})
+      state.wifi.push({id: '5', ssid: 'LAB_WIFI', security: 'open'})
       state.folders['/sdcard/Download'] = ['payload.apk', '.hidden']
       state.folders['/sdcard/DCIM'] = ['Camera']
       state.admins.push('com.user.locker/.Admin')
@@ -798,7 +798,7 @@ describe('zebrunner: the cleanup of a device', function() {
       })
       expect(clipboard).to.deep.equal([''])
       // the network of the farm stays, an open one of its name does not
-      expect(state.wifi).to.deep.equal([{id: '0', ssid: 'SOLVD_DEMO', security: 'wpa2-psk'}])
+      expect(state.wifi).to.deep.equal([{id: '0', ssid: 'LAB_WIFI', security: 'wpa2-psk'}])
       expect(state.folders['/sdcard/Download']).to.deep.equal([])
       // media is not a default step
       expect(state.folders['/sdcard/DCIM']).to.deep.equal(['Camera'])
@@ -836,9 +836,9 @@ describe('zebrunner: the cleanup of a device', function() {
       state.wifi.push({id: '7', ssid: 'Guest', security: 'open'})
       state.wifi.push({id: '7', ssid: 'Guest', security: 'owe^'})
       var before = fakeState()
-      before.wifi.push({id: '0', ssid: 'SOLVD_DEMO', security: 'sae'})
+      before.wifi.push({id: '0', ssid: 'LAB_WIFI', security: 'sae'})
       var {log} = await reset(state, {steps: ['wifi'], baseline: before})
-      expect(state.wifi).to.deep.equal([{id: '0', ssid: 'SOLVD_DEMO', security: 'wpa2-psk'}])
+      expect(state.wifi).to.deep.equal([{id: '0', ssid: 'LAB_WIFI', security: 'wpa2-psk'}])
       expect(state.calls.filter(function(call) {
         return call.includes('forget-network')
       })).to.deep.equal([['cmd', 'wifi', 'forget-network', '7']])
