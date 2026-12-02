@@ -31,6 +31,7 @@ updates:
   # Fork (Zebrunner): typescript-eslint 8.73 has an optional peer @typescript/native of the nightlies of
   # TypeScript 7.1 only, which the alias @typescript/native (TypeScript 7.0) does not satisfy: npm 10 of
   # .nvmrc wants a nightly that changes every day and `npm ci` fails (#1249). Until it takes TypeScript 7.0
+  # (#1251); with the ignore drop the override of @typescript-eslint/typescript-estree in package.json
   - dependency-name: typescript-eslint
     versions:
     - ">= 8.73.0"
