@@ -41,6 +41,9 @@ export interface Recipient {
   sealed: boolean
 }
 
+// the recipients of a reply to a unit that cannot decrypt: the message goes as it is
+export const AS_THEY_ARE: Recipient[] = [{node: '', sealed: false}]
+
 export interface RecipientsDb {
   loadNodes(): PromiseLike<NodeDocument[]>
   loadDeviceRoutes(): PromiseLike<DeviceRoute[]>
@@ -254,4 +257,4 @@ export function createRecipients(db: RecipientsDb, log: Log, options: Recipients
   }
 }
 
-export default {MISS_REFRESH, REFRESH_INTERVAL, createRecipients, framesFor, tableOf}
+export default {AS_THEY_ARE, MISS_REFRESH, REFRESH_INTERVAL, createRecipients, framesFor, tableOf}
