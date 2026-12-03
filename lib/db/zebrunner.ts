@@ -209,6 +209,7 @@ export default function extendDbApi(dbapi: DbApi, db: Db) {
     var node = binding ? {
       node: binding.node
     , nodeGeneration: binding.nodeGeneration
+    , nodeSealed: Boolean(binding.nodeSealed)
     , nodeClaim: binding.node
     } : {}
     return db.run(r.table('devices').get<DeviceDocument>(message.serial).update(Object.assign({
@@ -294,6 +295,7 @@ export default function extendDbApi(dbapi: DbApi, db: Db) {
       // the node of lib/units/processor/zebrunner-nodes.ts
     , node: binding ? binding.node : null
     , nodeGeneration: binding ? binding.nodeGeneration : null
+    , nodeSealed: binding ? Boolean(binding.nodeSealed) : false
     , nodeClaim: binding ? binding.node : null
     }
 

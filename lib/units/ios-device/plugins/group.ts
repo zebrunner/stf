@@ -148,7 +148,13 @@ export default syrup.serial()
             ])
           })
       })
-      .on(wire.AutoGroupMessage, function(_channel, message) {
+      .on(wire.AutoGroupMessage, function(channel, message) {
+        // Fork (Zebrunner): the processor sends it to the channel of the device only; any other
+        // channel (the group of another user, all the devices) is not a join of this device
+        if (String(channel) !== solo.channel) {
+          log.warn('Ignored an automatic join to channel "%s"', String(channel))
+          return Promise.resolve()
+        }
         return plugin.join(message.owner, null, message.identifier)
           .then(function() {
             plugin.emit('autojoin', message.identifier, true)

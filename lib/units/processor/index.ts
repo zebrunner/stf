@@ -17,7 +17,10 @@ import zmqutil from '../../util/zmqutil.js'
 import type {DeviceDocument, UserIdentity} from '../../types/stf.js'
 import type {WriteResult} from 'rethinkdb'
 import adbutil from '../../util/adbutil.js'
-import zebrunnerNodes from './zebrunner-nodes.js'
+import zebrunnerNodes, {type Sender} from './zebrunner-nodes.js'
+import zebrunnerSenders from './zebrunner-senders.js'
+import zebrunnerRecipients, {type Recipient} from './zebrunner-recipients.js'
+import zebrunnerSeal from '../../util/zebrunner-seal.js'
 
 var adb = adbutil()
 
@@ -44,9 +47,6 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
   // disagree restores an arbitrary subset of departures, with nothing else to show for it.
   log.info('Automatic owner restore is %s', options.autoRestoreOwner ? 'on' : 'off')
 
-  // Fork (Zebrunner): the node binding of the devices, lib/units/processor/zebrunner-nodes.ts
-  var nodeBinder = zebrunnerNodes.createNodeBinder(dbapi, log)
-
   // App side
   var appDealer = zmqutil.socket('dealer')
   Promise.map(options.endpoints.appDealer, function(endpoint) {
@@ -66,8 +66,45 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
   // Device side
   var devDealer = zmqutil.socket('dealer')
 
+  // Fork (Zebrunner): the node of the messages of the devices
+  // (lib/units/processor/zebrunner-senders.ts) and the nodes that read the messages to them
+  // (lib/units/processor/zebrunner-recipients.ts)
+
+  // the node that sent the message being handled, for the replies to it
+  function replyTo(sender: Sender | null): Recipient[] | null {
+    return sender && sender.kind === 'node' ? [{node: sender.label, sealed: true}] : null
+  }
+
+  var recipients = zebrunnerRecipients.createRecipients(dbapi, log)
+  var senders = zebrunnerSenders.createSenderGuard(dbapi, log, {
+    serverKey: zebrunnerSeal.serverKey(process.env.STF_ZMQ_CURVE_SECRET_KEY)
+  , refused: function(refusal) {
+      // a device another node holds is not introduced, its provider still gets the ack it exits
+      // without
+      if (refusal.sender && refusal.type === wire.MessageType.DeviceIntroductionMessage) {
+        var message = refusal.message as unknown as {serial: string, provider: {channel: string}}
+        recipients.send(devDealer, [
+          message.provider.channel
+        , wireutil.envelope(new wire.DeviceRegisteredMessage(message.serial))
+        ], replyTo(refusal.sender))
+      }
+    }
+  })
+
+  // the binding, the channel or the owner of a device changed
+  function changed(serial: string) {
+    return function() {
+      senders.forget(serial)
+      recipients.invalidate()
+    }
+  }
+
+  // Fork (Zebrunner): the node binding of the devices, lib/units/processor/zebrunner-nodes.ts
+  var nodeBinder = zebrunnerNodes.createNodeBinder(dbapi, log, {sender: senders.current})
+
   appDealer.on('message', function(channel, data) {
-    devDealer.send([channel, data])
+    // Fork (Zebrunner): encrypted for the nodes of the devices of the channel
+    recipients.send(devDealer, [channel, data])
   })
 
   Promise.map(options.endpoints.devDealer, function(endpoint) {
@@ -102,8 +139,14 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
       })
   }
 
-  function sendAutoGroup(deviceChannel: string | Buffer, user: UserIdentity, identifier: string) {
-    devDealer.send([
+  // Fork (Zebrunner): to the channel of the device in the database, read by its node
+  function sendAutoGroup(
+    deviceChannel: string | Buffer
+  , user: UserIdentity
+  , identifier: string
+  , to?: Recipient[] | null
+  ) {
+    recipients.send(devDealer, [
       deviceChannel
     , wireutil.envelope(new wire.AutoGroupMessage(
         new wire.OwnerMessage(
@@ -113,12 +156,16 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
         )
       , identifier
       ))
-    ])
+    ], to)
   }
 
   // Hands a device that only left to reboot back to whoever was using it, by replaying the join
   // its dead worker can no longer do. Settles the claim either way, so it never outlives one boot.
-  function restoreDeviceOwner(device: DeviceDocument | null, deviceChannel: string) {
+  function restoreDeviceOwner(
+    device: DeviceDocument | null
+  , deviceChannel: string
+  , to?: Recipient[] | null
+  ) {
     if (!device || !device.restoreOwner) {
       return Promise.resolve()
     }
@@ -147,7 +194,7 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
 
         log.important('Restoring device "%s" to "%s"', device.serial, user.email)
 
-        return sendAutoGroup(deviceChannel, user, claim.usage || '')
+        return sendAutoGroup(deviceChannel, user, claim.usage || '', to)
       })
       .catch(function(err) {
         log.error(
@@ -158,7 +205,8 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
       })
   }
 
-  devDealer.on('message', wirerouter()
+  // Fork (Zebrunner): the messages a sender may send only (lib/units/processor/zebrunner-senders.ts)
+  devDealer.on('message', senders.handler(wirerouter()
     .on(wire.UpdateAccessTokenMessage, function(channel, message, data) {
       appDealer.send([channel, data])
     })
@@ -182,14 +230,17 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
     })
     // Initial device message
     .on(wire.DeviceIntroductionMessage, function(channel, message) {
+      // Fork (Zebrunner): the ack to the node of the provider
+      var sender = senders.current()
       dbapi.saveDeviceInitialState(message.serial, message)
         .then(function(device) {
-          devDealer.send([
+          changed(message.serial)()
+          recipients.send(devDealer, [
             message.provider.channel
           , wireutil.envelope(new wire.DeviceRegisteredMessage(
               message.serial
             ))
-          ])
+          ], replyTo(sender))
           appDealer.send([
             channel
             , wireutil.envelope(new wire.DeviceIntroductionMessage(
@@ -228,7 +279,10 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
     })
     // Workerless messages
     .on(wire.DevicePresentMessage, function(channel, message, data) {
-      dbapi.setDevicePresent(message.serial)
+      // Fork (Zebrunner): the presence decides whether another node may take the device
+      dbapi.setDevicePresent(message.serial).then(function() {
+        senders.forget(message.serial)
+      })
       appDealer.send([channel, data])
     })
     .on(wire.DeviceAbsentMessage, function(channel, message, data) {
@@ -245,7 +299,10 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
             )
           })
       }
-      dbapi.setDeviceAbsent(message.serial)
+      // Fork (Zebrunner): the presence decides whether another node may take the device
+      dbapi.setDeviceAbsent(message.serial).then(function() {
+        senders.forget(message.serial)
+      })
       appDealer.send([channel, data])
     })
     .on(wire.DeviceStatusMessage, function(channel, message, data) {
@@ -261,23 +318,27 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
     })
     // Worker initialized
     // Fork (Zebrunner): only a device bound to an active node is made ready
-    .on(wire.DeviceReadyMessage, nodeBinder.whenAccepted(function(channel, message, data) {
+    .on(wire.DeviceReadyMessage, nodeBinder.whenAccepted(function(channel, message, data, sender) {
+      // Fork (Zebrunner): the replies to the node of the device
+      var to = replyTo(sender)
       dbapi.setDeviceReady(message.serial, message.channel)
         .then(function(stats) {
+          changed(message.serial)()
           // Fork (Zebrunner): the registration ack of the worker, the ios-device unit exits without it
-          devDealer.send([
+          recipients.send(devDealer, [
             message.channel
           , wireutil.envelope(new wire.DeviceRegisteredMessage(message.serial))
-          ])
-          devDealer.send([
+          ], to)
+          recipients.send(devDealer, [
             message.channel
           , wireutil.envelope(new wire.ProbeMessage())
-          ])
+          ], to)
 
           // Settled before the device is announced, so it is never offered to anyone else first
           return restoreDeviceOwner(
             stats.changes && stats.changes[0] ? stats.changes[0].new_val : null
           , message.channel
+          , to
           )
         })
         .then(function() {
@@ -285,18 +346,28 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
         })
     }))
     // Worker messages
+    // Fork (Zebrunner): the channel of the device and the group of its owner are the ones of the
+    // database, never the ones of the message (the sender chose them)
     .on(wire.JoinGroupByAdbFingerprintMessage, function(channel, message) {
-      dbapi.lookupUserByAdbFingerprint(message.fingerprint)
-        .then(function(user) {
+      var to = replyTo(senders.current())
+      Promise.all([
+        dbapi.lookupUserByAdbFingerprint(message.fingerprint)
+      , dbapi.loadDeviceBySerial(message.serial)
+      ])
+        .then(function([user, device]) {
+          if (!device || !device.channel) {
+            return
+          }
+          var currentGroup = device.owner && device.owner.group
           if (user) {
-            sendAutoGroup(channel, user, message.fingerprint)
+            sendAutoGroup(device.channel, user, message.fingerprint, to)
             if (message.publicKey) {
               storeAdbPublicKey(message.fingerprint, message.publicKey)
             }
           }
-          else if (message.currentGroup) {
+          else if (currentGroup) {
             appDealer.send([
-              message.currentGroup
+              currentGroup
             , wireutil.envelope(new wire.JoinGroupByAdbFingerprintMessage(
                 message.serial
               , message.fingerprint
@@ -313,15 +384,24 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
           )
         })
     })
+    // Fork (Zebrunner): the channel and the group of the database, as above
     .on(wire.JoinGroupByVncAuthResponseMessage, function(channel, message) {
-      dbapi.lookupUserByVncAuthResponse(message.response, message.serial)
-        .then(function(user) {
-          if (user) {
-            sendAutoGroup(channel, user, message.response)
+      var to = replyTo(senders.current())
+      Promise.all([
+        dbapi.lookupUserByVncAuthResponse(message.response, message.serial)
+      , dbapi.loadDeviceBySerial(message.serial)
+      ])
+        .then(function([user, device]) {
+          if (!device || !device.channel) {
+            return
           }
-          else if (message.currentGroup) {
+          var currentGroup = device.owner && device.owner.group
+          if (user) {
+            sendAutoGroup(device.channel, user, message.response, to)
+          }
+          else if (currentGroup) {
             appDealer.send([
-              message.currentGroup
+              currentGroup
             , wireutil.envelope(new wire.JoinGroupByVncAuthResponseMessage(
                 message.serial
               , message.response
@@ -340,9 +420,17 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
     // Fork (Zebrunner): a remote debug connection the allowlist refused goes to the owner of the
     // device (its group channel), as an unknown adb key does
     .on(wire.ConnectRefusedMessage, function(channel, message, data) {
-      if (message.group) {
-        appDealer.send([message.group, data])
-      }
+      // the group of the owner in the database, not the one of the message
+      dbapi.loadDeviceBySerial(message.serial)
+        .then(function(device) {
+          var group = device && device.owner && device.owner.group
+          if (group && message.group === group) {
+            appDealer.send([group, data])
+          }
+        })
+        .catch(function(err) {
+          log.error('Unable to load device "%s"', message.serial, err.stack)
+        })
     })
     .on(wire.ConnectStartedMessage, function(channel, message, data) {
       dbapi.setDeviceConnectUrl(message.serial, message.url)
@@ -353,14 +441,16 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
       appDealer.send([channel, data])
     })
     .on(wire.JoinGroupMessage, function(channel, message, data) {
-      dbapi.setDeviceOwner(message.serial, message.owner)
+      // Fork (Zebrunner): the group channel of the new owner goes to the node of the device
+      dbapi.setDeviceOwner(message.serial, message.owner).then(changed(message.serial))
       if (message.usage) {
         dbapi.setDeviceUsage(message.serial, message.usage)
       }
       appDealer.send([channel, data])
     })
     .on(wire.LeaveGroupMessage, function(channel, message, data) {
-      dbapi.unsetDeviceOwner(message.serial)
+      // Fork (Zebrunner): as JoinGroupMessage
+      dbapi.unsetDeviceOwner(message.serial).then(changed(message.serial))
       dbapi.unsetDeviceUsage(message.serial)
       appDealer.send([channel, data])
     })
@@ -427,6 +517,7 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
             dbapi.rejectDeviceRegistration(message.serial, zebrunnerNodes.claimOf(message)) :
             dbapi.initializeIosDeviceState(options.publicIp, message, decision.binding)
         })
+        .then(changed(message.serial))
         .catch(function(err) {
           log.error('Unable to initialize iOS device "%s"', message.serial, err.stack)
         })
@@ -451,6 +542,7 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
             dbapi.rejectDeviceRegistration(message.serial, zebrunnerNodes.claimOf(message)) :
             dbapi.setDevicePorts(message, decision.binding)
         })
+        .then(changed(message.serial))
         .catch(function(err) {
           log.error('Unable to save the ports of device "%s"', message.serial, err.stack)
         })
@@ -480,7 +572,7 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
           log.error('Unable to save the screen of iOS device "%s"', message.serial, err.stack)
         })
     })
-    .handler())
+    .handler()))
 
   lifecycle.observe(function() {
     [appDealer, devDealer].forEach(function(sock) {
