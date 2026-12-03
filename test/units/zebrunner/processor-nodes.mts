@@ -117,6 +117,20 @@ describe('zebrunner: processor and the nodes', function() {
       ports.push([message.serial, binding])
       return Promise.resolve({})
     }
+  , saveDeviceInitialState: function(
+      serial: string
+    , message: {provider: {channel: string}}
+    ) {
+      var saved = Object.assign(device(serial, '', null), {
+        node: null, channel: null, provider: {channel: message.provider.channel}
+      })
+      devices[serial] = saved
+      var now = new Date()
+      return Promise.resolve(Object.assign({}, saved, {group: {
+        id: 'g', name: 'g', owner: {email: 'a@example.com', name: 'a'}
+      , lifeTime: {start: now, stop: now}, class: 'once', repetitions: 0, originName: 'g'
+      }}))
+    }
   , setDeviceReady: function(serial: string, channel: string) {
       ready.push([serial, channel])
       return Promise.resolve({changes: []})
@@ -309,6 +323,24 @@ describe('zebrunner: processor and the nodes', function() {
       'channel-fresh:DeviceRegisteredMessage', 'channel-fresh:ProbeMessage'
     ])
     expect(readBy('node-2')).to.eql([])
+  })
+
+  it('should acknowledge a new device of a node of an earlier image, as it is', async function() {
+    var introduction = function(serial: string, provider: string) {
+      return new wire.DeviceIntroductionMessage(
+        serial, wire.DeviceStatus.ONLINE, new wire.ProviderMessage(provider, 'p'), Date.now()
+      )
+    }
+    fromNode(null, wireutil.global, introduction('legacy-new', 'provider-legacy'))
+    fromNode(signer('node-2'), wireutil.global, introduction('sealed-new', 'provider-node-2'))
+    await until(function() {
+      return toDevices.length >= 2
+    })
+    await delay(100)
+    expect(toDevices.map(function(frames) {
+      return [String(frames[0]), zebrunnerSeal.encryptedFor(frames[1]) || 'as it is']
+    })).to.eql([['provider-legacy', 'as it is'], ['provider-node-2', 'node-2']])
+    expect(readBy('node-1')).to.eql(['provider-legacy:DeviceRegisteredMessage'])
   })
 
   it('should not take the state of a device from another node', async function() {

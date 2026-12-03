@@ -70,9 +70,13 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
   // (lib/units/processor/zebrunner-senders.ts) and the nodes that read the messages to them
   // (lib/units/processor/zebrunner-recipients.ts)
 
-  // the node that sent the message being handled, for the replies to it
-  function replyTo(sender: Sender | null): Recipient[] | null {
-    return sender && sender.kind === 'node' ? [{node: sender.label, sealed: true}] : null
+  // the node that sent the message being handled, for the replies to it: encrypted for a node, as
+  // they are for a unit without a seal (a node of an earlier image cannot decrypt; its new device
+  // has no binding yet, the table would send the reply nowhere)
+  function replyTo(sender: Sender | null): Recipient[] {
+    return sender && sender.kind === 'node' ?
+      [{node: sender.label, sealed: true}] :
+      zebrunnerRecipients.AS_THEY_ARE
   }
 
   var recipients = zebrunnerRecipients.createRecipients(dbapi, log)
