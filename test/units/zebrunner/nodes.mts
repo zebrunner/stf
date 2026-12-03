@@ -4,7 +4,10 @@
 import {expect} from 'chai'
 
 import zebrunnerNodes from '../../../lib/util/zebrunner-nodes.js'
-import processorNodes, {type Registration} from '../../../lib/units/processor/zebrunner-nodes.js'
+import processorNodes, {
+  type Registration
+, type Sender
+} from '../../../lib/units/processor/zebrunner-nodes.js'
 import {type NodeDocument, wireguardPeers} from '../../../lib/db/zebrunner-nodes.js'
 
 var TOKEN = zebrunnerNodes.generateNodeToken('node-1')
@@ -332,7 +335,7 @@ describe('zebrunner: nodes', function() {
   describe('processor binding', function() {
     it('should bind a device proved by the active node at its address', function() {
       expect(processorNodes.decide(registration(), node())).to.eql({
-        result: 'bound', binding: {node: 'node-1', nodeGeneration: 2}
+        result: 'bound', binding: {node: 'node-1', nodeGeneration: 2, nodeSealed: false}
       })
       expect(processorNodes.decide(registration({providerHost: 'NODE-1.lan'}), node({
         address: 'node-1.lan'
@@ -529,6 +532,63 @@ describe('zebrunner: nodes', function() {
         , presenceChangedAt: new Date(Date.now() - processorNodes.REBIND_AFTER - 1000)
         }
         expect((await binder.bind(registration())).result).to.equal('bound')
+      })
+
+      // lib/units/processor/zebrunner-senders.ts: the sender of the message being handled
+      it('should bind sealed a registration sealed by its own node', async function() {
+        var sender: Sender | null = {kind: 'node', label: 'node-1'}
+        var binder = processorNodes.createNodeBinder(db, log, {
+          bindingWait: 50, bindingPoll: 10, sender: () => sender
+        })
+        expect(await binder.bind(registration())).to.eql({
+          result: 'bound', binding: {node: 'node-1', nodeGeneration: 2, nodeSealed: true}
+        })
+        // a unit without a seal (a node of an earlier image)
+        sender = {kind: 'unsealed'}
+        expect(await binder.bind(registration())).to.eql({
+          result: 'bound', binding: {node: 'node-1', nodeGeneration: 2, nodeSealed: false}
+        })
+        // sealed by another node: the proof of node-1 binds it, not sealed
+        sender = {kind: 'node', label: 'node-2'}
+        expect(await binder.bind(registration())).to.eql({
+          result: 'bound', binding: {node: 'node-1', nodeGeneration: 2, nodeSealed: false}
+        })
+      })
+
+      it('should make ready a device for a message of its own node only', async function() {
+        var sender: Sender | null = null
+        var binder = processorNodes.createNodeBinder(db, log, {
+          bindingWait: 50, bindingPoll: 10, sender: () => sender
+        })
+        var ready: string[] = []
+        var handler = binder.whenAccepted(function(channel, message: {serial: string}) {
+          ready.push(message.serial)
+        })
+        function send(from: Sender | null, serial: string) {
+          sender = from
+          handler('channel', {serial: serial}, Buffer.alloc(0))
+          sender = null
+        }
+
+        devices = {
+          sealed: {node: 'node-1', nodeGeneration: 2, nodeSealed: true}
+        , legacy: {node: 'node-1', nodeGeneration: 2, nodeSealed: false}
+        } as typeof devices
+        send({kind: 'node', label: 'node-2'}, 'sealed')
+        send({kind: 'unsealed'}, 'sealed')
+        send({kind: 'node', label: 'node-2'}, 'legacy')
+        send({kind: 'node', label: 'node-1'}, 'sealed')
+        send({kind: 'unsealed'}, 'legacy')
+        send({kind: 'server'}, 'sealed')
+        await new Promise(function(resolve) {
+          setTimeout(resolve, 20)
+        })
+        expect(ready.sort()).to.eql(['legacy', 'sealed', 'sealed'])
+        expect(warnings.filter(function(warning) {
+          return /the message is not of its node/.test(warning)
+        })).to.have.length(3)
+        expect(processorNodes.sentByBoundNode(null, {node: 'node-1', nodeSealed: true}))
+          .to.equal(true)
       })
 
       it('should reject a registration when the database fails', async function() {

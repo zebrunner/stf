@@ -330,13 +330,49 @@ function wgKey() {
       , {node: 'node-1', nodeGeneration: 3}
       )
       expect(await run(r.table('devices').get('s'))).to.include({
-        screenPort: 7404, connectPort: 7405, node: 'node-1', nodeGeneration: 3
+        screenPort: 7404, connectPort: 7405, node: 'node-1', nodeGeneration: 3, nodeSealed: false
       })
+      // a registration sealed by its node (lib/util/zebrunner-seal.ts)
+      await dbapi.setDevicePorts(
+        {serial: 's', screenPort: 7404, connectPort: 7405}
+      , {node: 'node-1', nodeGeneration: 3, nodeSealed: true}
+      )
+      expect(await run(r.table('devices').get('s'))).to.include({nodeSealed: true})
       await dbapi.rejectDeviceRegistration('s', 'node-2')
       expect(await run(r.table('devices').get('s'))).to.include({
         screenPort: null, connectPort: null, node: null, nodeGeneration: null, nodeClaim: 'node-2'
-      , ready: false
+      , ready: false, nodeSealed: false
       })
+    })
+
+    // lib/units/processor/zebrunner-recipients.ts
+    it('should give the channels and the node of every device', async function() {
+      await run(r.table('devices').insert([
+        {
+          serial: 'a', channel: 'channel-a', node: 'node-1', nodeGeneration: 2, nodeSealed: true
+        , owner: {email: 'alice@example.com', name: 'Alice', group: 'group-alice'}
+        , provider: {channel: 'provider-1', name: 'p'}
+        }
+      , {serial: 'b', owner: null, provider: null}
+      , {serial: 'c'}
+      ]))
+      var routes = await dbapi.loadDeviceRoutes()
+      expect(routes.sort(function(x, y) {
+        return x.serial.localeCompare(y.serial)
+      })).to.eql([
+        {
+          serial: 'a', channel: 'channel-a', node: 'node-1', nodeGeneration: 2, nodeSealed: true
+        , owner: {group: 'group-alice'}, provider: {channel: 'provider-1'}
+        }
+      , {
+          serial: 'b', channel: null, node: null, nodeGeneration: null, nodeSealed: false
+        , owner: {group: null}, provider: {channel: null}
+        }
+      , {
+          serial: 'c', channel: null, node: null, nodeGeneration: null, nodeSealed: false
+        , owner: {group: null}, provider: {channel: null}
+        }
+      ])
     })
 
     it('should enroll a node without an invite with stf node-add', async function() {

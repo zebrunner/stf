@@ -44,8 +44,9 @@ function setup() {
 
 function autoGroup(handlers: Record<number, Handler>, identifier: string) {
   var owner = new wire.OwnerMessage('a@example.com', 'a', 'group-channel')
+  // Fork (Zebrunner): the processor sends it to the channel of the device only
   return handlers[wire.AutoGroupMessage.$code]!(
-    'channel'
+    'solo-channel'
   , new wire.AutoGroupMessage(owner, identifier)
   )
 }

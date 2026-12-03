@@ -305,6 +305,16 @@ The keys are 64 hex characters: `stf curve-keygen` prints a new pair (`public=..
 
 The device units find out that their messages do not reach the server from the registration: the processor acks the `DeviceIntroductionMessage` of the provider and the `DeviceReadyMessage` of the `ios-device` unit with a `DeviceRegisteredMessage`. Without the ack in 15 s the unit logs `No registration ack for "<serial>" in 15000 ms: the STF processor does not get the messages of this provider (unit). Check that the ZeroMQ server lets this host in: this node enrolled with the CURVE public key <public key> and active (not revoked), STF_ZMQ_CURVE_SERVER_PUBLIC_KEY the one of the server, the triproxy endpoints reachable.` (without CURVE: that the triproxy endpoints are reachable) and exits; the restart of its container is the retry. The provider counts a device as waiting from its discovery, so it no longer gives it up (`Providing all 0 of 1 device(s); ignoring ...`) while the registration is pending; a device that cannot be provided after its registration still makes it exit.
 
+### Senders and recipients of the messages
+
+The PULL socket of the triproxy of the devices takes the messages of every node and of the server units, and its PUB socket sends a subscriber whatever it subscribed to (a subscription to `""` gets every channel). zeromq.js tells neither who pushed a message (no ZAP User-Id of a message) nor who subscribed to a channel (no pipe of a subscription), so CURVE alone could not stop a node from acting on the devices of another node (owner, automatic joins, ready, state) or from reading the messages to them (the text a user types, the clipboard, the accounts, the remote debug). The messages say it themselves (`lib/util/zebrunner-seal.ts`, applied by `lib/util/zmqutil.ts`):
+
+- **Seal.** Every PUSH socket adds a frame `mcs1.<label>.<mac>` to what it sends, the HMAC-SHA256 of the frames: a unit with `STF_NODE_TOKEN` as its node, with a key derived from the token; a server unit (`STF_ZMQ_CURVE_SECRET_KEY`, no node token) as `@`, with a key derived from that key. The processor (`lib/units/processor/zebrunner-senders.ts`) checks the seal with the hash of the token of the node (or the key of the server units); a message whose seal is not valid (an unknown, revoked or rotated node, a unit of a node without its token) counts as one without a seal (below) and is logged (`The seal "<label>" of a message of device "<serial>" is not valid ...`). It takes the changes of the users, the groups and the devices of the API and the groups engine from the server units only; a registration from its own node only (the node proof still decides); the messages that set or use the owner of a device (`JoinGroupMessage`, the automatic joins of an ADB key or a VNC response) and the `DeviceReadyMessage` from the node the device is bound to only; the other messages of a device unless it is bound to another active node (a device that is not bound yet, or that has been absent from its node for a minute, may register with another one). The automatic join goes to the channel of the device in the database and the notices to the group of its owner in the database, never to the ones of the message. A dropped message is logged once a minute per sender, device and type: `Dropped the <type> of device "<serial>" from node "<label>": <reason>`. The processor caches the nodes and the bindings for 2 s and checks a refusal against the database again; the messages of a sender are handled in their order.
+- **Encryption.** The processor (`lib/units/processor/zebrunner-recipients.ts`) encrypts what it sends to the channel of a device, of the group of its owner and of its provider with AES-256-GCM, with a key derived from the token of the node of each device that has that channel (one message per node), and the SUB sockets of a node decrypt what is encrypted for it and drop what is encrypted for another node. It reads the channels and the nodes of the devices every 2 s, at once after it bound a device, made it ready or changed its owner, and for a channel it does not know when they are older than 0.5 s; until it could read them once it sends to `*ALL` only. A message to a channel of devices without a valid binding goes nowhere; the broadcasts to all the devices (`*ALL`: no input, no credentials) and the messages to a channel the database does not know go as they are.
+- **Nodes of an earlier image** do not seal and cannot decrypt. A registration without a seal binds the device "unsealed" (`nodeSealed: false`); the processor takes the messages without a seal for such devices (and for the devices that are not bound) and sends the messages to their channels as they are, as before. The devices bound by a sealed registration take sealed messages of their node only. An earlier processor ignores the seal frame; a unit of this image takes the messages that are not encrypted as well. So the head and the nodes can be updated in any order; the devices of a node are protected once the node runs this image.
+- Without CURVE (`stf local`, the tests) the processor has no key of the server units and takes a message without a seal as one of the server units, as before: anyone who reaches the triproxies is the server then. `stf local` gives the token of its node to its provider only, its other units are server units.
+- The device units also refuse an automatic join (`AutoGroupMessage`) on any other channel than their own.
+
 ## Nodes (enrollment)
 
 A device host ("node", [mcloud-agent](https://github.com/zebrunner/mcloud-agent)) joins with a one-time invite of an
@@ -344,8 +354,9 @@ The tables are `nodes` {label, address, publicKey, tokenHash, status (`active`, 
 lastSeenAt, generation (+1 on every re-enrollment), retiredKeys (the keys of the previous enrollments), wgPublicKey (only
 with the WireGuard tunnel)} and
 `node_invites` {hash, label, address, expiresAt, usedAt, createdBy, createdAt}, created by `stf migrate`
-(`lib/db/tables.ts`); a device document gets `node`, `nodeGeneration` and `nodeClaim` (the node its last registration
-claimed, valid or not, for the diagnostics).
+(`lib/db/tables.ts`); a device document gets `node`, `nodeGeneration`, `nodeSealed` (the registration of the binding was
+sealed by its node, [Senders and recipients of the messages](#senders-and-recipients-of-the-messages)) and
+`nodeClaim` (the node its last registration claimed, valid or not, for the diagnostics).
 
 ### Routes
 
@@ -543,6 +554,9 @@ grid (4446) and stf-proxy (`STF_PORT`) on it. The ports of the devices must not 
   the server units, which only answers public keys and yes/no; the token hashes never leave the API unit (they are the
   keys of the node proofs).
 - The relay and the screens use the registered address of a node, never what a device reports.
+- A node acts on its own devices only and reads the messages to its own devices only: its messages
+  are sealed with its token and the processor encrypts the messages to the channels of its devices
+  with it ([Senders and recipients of the messages](#senders-and-recipients-of-the-messages)).
 
 ### Residual risks
 
@@ -551,7 +565,19 @@ grid (4446) and stf-proxy (`STF_PORT`) on it. The ports of the devices must not 
   then, the messages in flight on them are lost.
 - A compromised active node can still lie about its own devices (their state, screens and ports on its own address);
   it cannot bind devices to another node or address, nor take or clear the binding of a device of another active
-  node. The other messages of a device (ready, presence, status, remote connect) carry no proof of the node yet.
+  node, nor send the messages of a device of another active node that runs this image (owner, ready, presence,
+  status, remote connect).
+- A compromised node can subscribe to every channel of the triproxy of the devices: it gets the messages to the
+  devices of the other nodes encrypted, the broadcasts to all the devices (`*ALL`) and the messages to channels
+  the database does not know as they are. The devices of a node of an earlier image (bound without a seal) stay
+  as before: any node can send their messages without a seal and read the messages to their channels (and to a
+  group with one of them).
+- The processor caches the nodes and the bindings for 2 s: the seals of a node revoked or enrolled again are taken
+  for 2 s more (CURVE cuts its connections within 5 s), and a device that moved to another node gets the messages
+  of its old node for up to 2 s. With several processors (`stf local` runs two), one reads a change of another one
+  within 2 s: a device that has just joined a group can miss the messages of the other processor to that group
+  meanwhile. The seals have no counter: CURVE keeps a node from seeing the messages of another node, so it has none
+  to replay.
 - The LAN traffic to the grid (Appium of the nodes) is plain HTTP: a node token can be sniffed there, but it is bound
   to the address of its node for the grid, the device binding and the relay. The opt-in
   [WireGuard tunnel](#wireguard-tunnel) encrypts it.

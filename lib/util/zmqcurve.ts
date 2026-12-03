@@ -23,11 +23,12 @@
 * nodes that connect at once after a restart of the server are let in then instead of being refused
 * for good (a refusal ends their connection, libzmq does not connect it again).
 *
-* A node only subscribes to the messages of its devices and pushes their messages (SUB to the PUB
-* socket, PUSH to the PULL socket of the triproxy of the devices), so the keys of the nodes are let
-* in on the PUB and PULL sockets only. The other bound sockets (the DEALER of the triproxies, the
-* coordinator side that sends to every device) let in the key of the server units only: each kind
-* has its ZAP domain.
+* A node subscribes and pushes (SUB to the PUB socket, PUSH to the PULL socket of the triproxy of the
+* devices), so the keys of the nodes are let in on the PUB and PULL sockets only. The other bound
+* sockets (the DEALER of the triproxies, the coordinator side that sends to every device) let in the
+* key of the server units only: each kind has its ZAP domain. ZAP does not choose the channels a node
+* subscribes to, nor tell the processor which node pushed a message: the messages are sealed by their
+* sender and the ones to the devices of a node are encrypted for it (lib/util/zebrunner-seal.ts).
 *
 * ZAP checks a connection once, at its handshake: libzmq has no way to end the connection of one
 * peer of a bound socket. So when a new set of keys refuses a node key that ZAP let in on a PUB or

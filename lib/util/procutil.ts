@@ -26,7 +26,8 @@ interface ForkPromise extends Promise<number | null> {
 // Export
 
 // Export
-var fork = function(filename: string, args: string[]) {
+// Fork (Zebrunner): options of child_process.fork (the environment of the child)
+var fork = function(filename: string, args: string[], _options?: cp.ForkOptions) {
   log.info('Forking "%s %s"', filename, args.join(' '))
 
   var resolve_: (value: number | null) => void, reject_: (reason: unknown) => void
