@@ -13,6 +13,8 @@ import zmq from 'zeromq/v5-compat.js'
 import logger from './logger.js'
 // Fork (Zebrunner): CURVE security of the tcp endpoints
 import zmqcurve from './zmqcurve.js'
+// Fork (Zebrunner): the seal of the pushed messages, the decryption of the ones of a node
+import zebrunnerSeal from './zebrunner-seal.js'
 
 var log = logger.createLogger('util:zmqutil')
 
@@ -30,8 +32,9 @@ var socket = function(..._args: Parameters<typeof zmq.socket>) {
     }
   })
 
-  // Fork (Zebrunner): CURVE security of the tcp endpoints
-  return zmqcurve.secure(sock)
+  // Fork (Zebrunner): CURVE security of the tcp endpoints, the seal and the encryption of the
+  // messages (lib/util/zebrunner-seal.ts)
+  return zebrunnerSeal.wrap(String(_args[0]), zmqcurve.secure(sock))
 }
 
 export default {socket}
