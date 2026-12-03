@@ -71,13 +71,28 @@ export interface RelayDevice {
   connectPort: number
 }
 
-// The node of a device: the label and the generation of the token its registration was proved with
+// The node of a device: the label and the generation of the token its registration was proved with;
+// nodeSealed: the registration came sealed by that node (lib/util/zebrunner-seal.ts), so the
+// processor takes the messages of the device sealed by that node only
 export interface NodeBinding {
   node: string | null
   nodeGeneration: number | null
+  nodeSealed?: boolean
 }
 
-export const UNBOUND: NodeBinding = {node: null, nodeGeneration: null}
+export const UNBOUND: NodeBinding = {node: null, nodeGeneration: null, nodeSealed: false}
+
+// What the processor routes the messages to a channel by (lib/units/processor/zebrunner-recipients.ts):
+// the channels of a device, of the group of its owner and of its provider, and its node
+export interface DeviceRoute {
+  serial: string
+  channel?: string | null
+  node?: string | null
+  nodeGeneration?: number | null
+  nodeSealed?: boolean | null
+  owner?: {group?: string | null} | null
+  provider?: {channel?: string | null} | null
+}
 
 const RETIRED_KEYS = 10
 
@@ -116,6 +131,7 @@ export interface NodesDbApi {
   loadWireguardPeers(): Promise<WireguardPeer[]>
   loadRelayDevices(): Promise<RelayDevice[]>
   loadNodeDevices(label: string): Promise<NodeDevice[]>
+  loadDeviceRoutes(): Promise<DeviceRoute[]>
   rejectDeviceRegistration(serial: string, claim: string | null): Promise<r.WriteResult>
 }
 
@@ -427,12 +443,31 @@ export default function extendNodesDbApi(dbapi: DbApi, db: Db) {
       })
   }
 
+  // The channels and the node of every device, for the encryption of the messages to them
+  dbapi.loadDeviceRoutes = function() {
+    return db.run(r.table('devices').map(function(device): r.Expression<DeviceRoute> {
+      return r.expr({
+        serial: device('serial')
+      , channel: device('channel').default(null)
+      , node: device('node').default(null)
+      , nodeGeneration: device('nodeGeneration').default(null)
+      , nodeSealed: device('nodeSealed').default(false)
+      , owner: {group: device('owner')('group').default(null)}
+      , provider: {channel: device('provider')('channel').default(null)}
+      }) as unknown as r.Expression<DeviceRoute>
+    }))
+      .then(function(cursor) {
+        return toArray<DeviceRoute>(cursor)
+      })
+  }
+
   // A registration without a valid node proof: no binding, no ports, not ready; the node it
   // claimed is kept for the diagnostics of that node
   dbapi.rejectDeviceRegistration = function(serial, claim) {
     return db.run(r.table('devices').get(serial).update({
       node: null
     , nodeGeneration: null
+    , nodeSealed: false
     , nodeClaim: claim
     , screenPort: null
     , connectPort: null

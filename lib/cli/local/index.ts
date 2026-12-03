@@ -287,6 +287,8 @@ var handler = function(argv: CommandArgv<typeof builder>) {
   var logger = require('../../util/logger.js').default
   var log = logger.createLogger('cli:local')
   var procutil = require('../../util/procutil.js').default
+  // Fork (Zebrunner): the token of the local node (enrollLocalNode below), the provider's only
+  var localNodeToken = ''
 
   // Each forked process waits for signals to stop, and so we run over the
   // default limit of 10. So, it's not a leak, but a refactor wouldn't hurt.
@@ -476,7 +478,10 @@ var handler = function(argv: CommandArgv<typeof builder>) {
         .concat(argv.cleanupBluetoothBonds ? ['--cleanup-bluetooth-bonds'] : [])
         .concat(argv.cleanupFolder ? ['--cleanup-folder' as CliArg].concat(argv.cleanupFolder) : [])
         .concat(!argv.screenReset ? ['--no-screen-reset'] : [])
-        .concat(argv.serial)))
+        .concat(argv.serial)
+        // Fork (Zebrunner): the token of the local node is the provider's only, the other units
+        // are server units (they would seal their messages as the node, lib/util/zebrunner-seal.ts)
+        , {env: Object.assign({}, process.env, {STF_NODE_TOKEN: localNodeToken})}))
     }
 
     function shutdown() {
@@ -508,17 +513,18 @@ var handler = function(argv: CommandArgv<typeof builder>) {
   }
 
   // Fork (Zebrunner): the provider is an enrolled node (ZEBRUNNER.md#nodes-enrollment): a node of
-  // this machine, its token given to the provider (STF_NODE_TOKEN of the environment it inherits)
+  // this machine, its token given to the provider (STF_NODE_TOKEN of its environment)
   function enrollLocalNode() {
+    delete process.env.STF_NODE_TOKEN
     if ((argv.provider as string | false) === false) {
       return Promise.resolve()
     }
     var zebrunnerNodes: typeof import('../../util/zebrunner-nodes.js') =
       require('../../util/zebrunner-nodes.js')
-    process.env.STF_NODE_TOKEN = zebrunnerNodes.default.generateNodeToken(LOCAL_NODE_LABEL)
+    localNodeToken = zebrunnerNodes.default.generateNodeToken(LOCAL_NODE_LABEL)
     return procutil.fork(path.resolve(import.meta.dirname, '..'), [
       'node-add', '--label', LOCAL_NODE_LABEL, '--address', LOCAL_NODE_ADDRESS
-    ])
+    ], {env: Object.assign({}, process.env, {STF_NODE_TOKEN: localNodeToken})})
   }
 
   return procutil.fork(path.resolve(import.meta.dirname, '..'), ['migrate'])
