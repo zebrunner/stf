@@ -1,17 +1,20 @@
 version: 2
 updates:
+- package-ecosystem: github-actions
+  directory: "/"
+  schedule:
+    interval: weekly
+# Fork (Zebrunner): the digest of the base image of Dockerfile
+- package-ecosystem: docker
+  directory: "/"
+  schedule:
+    interval: weekly
 - package-ecosystem: npm
   directory: "/"
   schedule:
-    interval: daily
+    interval: weekly
   open-pull-requests-limit: 10
   ignore:
-  - dependency-name: karma
-    versions:
-    - 6.0.0
-    - 6.1.0
-    - 6.1.2
-    - 6.2.0
   - dependency-name: semver
     versions:
     - 7.3.4
@@ -21,3 +24,37 @@ updates:
   - dependency-name: express-validator
     versions:
     - 6.9.2
+  # Fork (Zebrunner): the types of the Node.js of .nvmrc and of the image (22)
+  - dependency-name: "@types/node"
+    update-types:
+    - version-update:semver-major
+  # Fork (Zebrunner): typescript-eslint 8.73 has an optional peer @typescript/native of the nightlies of
+  # TypeScript 7.1 only, which the alias @typescript/native (TypeScript 7.0) does not satisfy: npm 10 of
+  # .nvmrc wants a nightly that changes every day and `npm ci` fails (#1249). Until it takes TypeScript 7.0
+  # (#1251); with the ignore drop the override of @typescript-eslint/typescript-estree in package.json
+  - dependency-name: typescript-eslint
+    versions:
+    - ">= 8.73.0"
+  - dependency-name: "@typescript-eslint/*"
+    versions:
+    - ">= 8.73.0"
+  # Fork (Zebrunner): cross-spawn 8 is ESM only, and gm (overrides: cross-spawn ^7.0.5) calls
+  # require('cross-spawn') as a function: with 8 it gets {spawn, spawnSync} and the image resize of
+  # the storage fails (#1264). Until gm takes cross-spawn 8
+  - dependency-name: cross-spawn
+    update-types:
+    - version-update:semver-major
+  # Fork (Zebrunner): one pull request a week for the minor and patch updates, one for each major
+  # update; the @mantine packages take a major update together
+  groups:
+    mantine:
+      patterns:
+      - "@mantine/*"
+      update-types:
+      - major
+    npm-minor-patch:
+      patterns:
+      - "*"
+      update-types:
+      - minor
+      - patch

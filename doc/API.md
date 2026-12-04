@@ -20,7 +20,9 @@ A few [examples](#examples) are also provided. We also have a more advanced exam
 
 STF uses OAuth 2.0 for authentication. In order to use the API, you will first need to generate an access token. Access tokens can be easily generated from the STF UI. Just go to the **Settings** tab and generate a new access token in **Keys** section. Don't forget to save this token somewhere, you will not be able to see it again.
 
-The access token must be included in every request.
+The access token must be included in every request, also the one of the description of the API (`/api/v1/swagger.json`, Zebrunner: no longer public).
+
+Zebrunner: STF keeps the hash of a token only, and a token may have an expiry ("Expires in (days)" of the **Keys** section, `ttl` in seconds of `POST /api/v1/user/accessTokens`), after which it is refused; without it the token does not expire.
 
 Using cURL:
 
@@ -147,39 +149,6 @@ clientWithPromise.then(function(api) {
     .then(function(res) {
       console.log(res.obj.device)
       // { serial: 'xxxx', using: false, ready: true }
-    })
-})
-```
-
-#### PUT /devices/{serial}
-
-Adds device information.
-
-```bash
-PUT /api/v1/devices/{serial}
-```
-
-Using cURL:
-
-```bash
-curl -X PUT --data '{"device":{"note": "Change battery", "status": "Disconnected"}}' -H "Authorization: Bearer YOUR-TOKEN-HERE" https://stf.example.org/api/v1/devices/xxxxxxxxx
-```
-
-Using Node.js:
-
-```js
-clientWithPromise.then(function(api) {
-  api.devices.putDeviceBySerial({"device":{"note": "Change battery", "status": "Disconnected"}})
-    .then(function(res) {
-      // xxxx
-    })
-})
-
-// OR
-clientWithPromise.then(function(api) {
-  api.devices.putDeviceBySerial({"device":{"note": "Change battery"}})
-    .then(function(res) {
-      // xxxx
     })
 })
 ```
@@ -321,6 +290,13 @@ Using cURL:
 
 ```bash
 curl -X POST -H "Authorization: Bearer YOUR-TOKEN-HERE" https://stf.example.org/api/v1/user/devices/{serial}/remoteConnect
+```
+
+Fork (Zebrunner): the remote debug accepts connections from the address of the client of this request only (and of the other requests of the user while holding the device, see [ZEBRUNNER.md](../ZEBRUNNER.md#remote-debug)), and is encrypted with TLS (adb of platform-tools 30.0.0 or later). A client that asks on behalf of another host gives the addresses of that host in the body, up to 8 IP addresses:
+
+```bash
+curl -X POST -H "Authorization: Bearer YOUR-TOKEN-HERE" -H "Content-Type: application/json" \
+  -d '{"addresses": ["203.0.113.7"]}' https://stf.example.org/api/v1/user/devices/{serial}/remoteConnect
 ```
 
 Using Node.js:
