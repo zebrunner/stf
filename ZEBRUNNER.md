@@ -70,8 +70,8 @@ go-ios, socat and curl, which the `ios-device` unit and the scripts of the devic
 ## Build
 
 ```bash
-make build VERSION=3.1   # public.ecr.aws/zebrunner/stf:3.1 in the local docker
-make push VERSION=3.1    # linux/amd64 and linux/arm64 built by docker buildx and pushed: docker login public.ecr.aws first
+make build VERSION=3.2   # public.ecr.aws/zebrunner/stf:3.2 in the local docker
+make push VERSION=3.2    # linux/amd64 and linux/arm64 built by docker buildx and pushed: docker login public.ecr.aws first
 ```
 
 `make build` builds the image for the platform of this machine, `make push` builds `linux/amd64` and `linux/arm64`
