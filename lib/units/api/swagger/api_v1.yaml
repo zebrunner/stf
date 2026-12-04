@@ -1,10 +1,10 @@
 ##
-# Copyright © 2019 contains code contributed by Orange SA, authors: Denis Barbaron - Licensed under the Apache license 2.0
+# Copyright © 2019-2024 contains code contributed by Orange SA, authors: Denis Barbaron - Licensed under the Apache license 2.0
 ##
 
 swagger: "2.0"
 info:
-  version: "2.4.0"
+  version: "2.4.1"
   title: Smartphone Test Farm
   description: Control and manages real Smartphone devices from browser and restful apis
   license:
@@ -34,6 +34,10 @@ tags:
     description: Groups Operations
   - name: admin 
     description: Privileged Operations
+  - name: metrics
+    description: Metrics Operations
+  - name: nodes
+    description: Enrolled Device Hosts (Fork (Zebrunner))
 paths:
   /groups:
     x-swagger-router-controller: groups
@@ -504,7 +508,7 @@ paths:
           type: string
         - name: users
           in: body
-          description: Users to add as a comma-separated list of emails; note that by not providing this parameter it means all available users are added into the group
+          description: Users to add as a comma-separated list of emails; note that by not providing this parameter it means all available users are added into the group (an admin only, 400 for another user)
           required: false
           schema:
             $ref: "#/definitions/UsersPayload"
@@ -669,7 +673,7 @@ paths:
     x-swagger-router-controller: users
     get:
       summary: Gets users
-      description: gets users; if you are the administrator user then all user fields are returned, otherwise only 'email', 'name' and 'privilege' user fields are returned
+      description: gets users; if you are the administrator user then all user fields are returned, otherwise only 'email', 'name' and 'privilege' user fields are returned; an admin gets every user, another user itself and the users of its groups (the members and owners of the groups it belongs to or owns, but the root group)
       operationId: getUsers
       tags:
         - users
@@ -724,6 +728,62 @@ paths:
               * 404: Not Found => unknown users 
               * 500: Internal Server Error
               * 503: Service Unavailable => server too busy or a lock on a resource is pending
+          schema:
+            $ref: "#/definitions/UnexpectedErrorResponse"
+      security:
+        - accessTokenAuth: []
+  /users/alertMessage:
+    x-swagger-router-controller: users
+    get:
+      summary: Gets the users alert message
+      description: The Users Alert Message endpoint returns the current alert message launched by the administrator user
+      operationId: getUsersAlertMessage
+      tags:
+        - users
+      parameters:
+        - name: fields
+          in: query
+          description: Fields query parameter takes a comma seperated list of fields. Only listed field will be return in response
+          required: false
+          type: string
+      responses:
+        "200":
+          description: Current Users Alert Message
+          schema:
+            $ref: "#/definitions/AlertMessageResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/UnexpectedErrorResponse"
+      security:
+        - accessTokenAuth: []
+    put:
+      summary: Updates the users alert message
+      description: Updates the users alert message
+      operationId: updateUsersAlertMessage
+      tags:
+        - admin
+      parameters:
+        - name: alertMessage
+          in: body
+          description: Alert message properties
+          required: true
+          schema:
+            $ref: "#/definitions/AlertMessagePayload"
+      responses:
+        "200":
+          description: Updated Users Alert Message
+          schema:
+            $ref: "#/definitions/AlertMessageResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 400: Bad Request
+              * 401: Unauthorized => bad credentials
+              * 500: Internal Server Error
           schema:
             $ref: "#/definitions/UnexpectedErrorResponse"
       security:
@@ -1086,6 +1146,12 @@ paths:
           description: Device identifier (serial)
           required: true
           type: string
+        - name: options
+          in: body
+          description: Remote debug options; the client address of the request is always accepted
+          required: false
+          schema:
+            $ref: "#/definitions/RemoteConnectPayload"
       responses:
         "200":
           description: Remote debug URL
@@ -1156,8 +1222,17 @@ paths:
           description: Access token title
           required: true
           type: string
+        - name: ttl
+          in: query
+          description: >
+            The lifetime of the token in seconds (60 to 315360000); without it the token does not expire.
+            The token is refused from its expiresAt on.
+          required: false
+          type: integer
+          minimum: 60
+          maximum: 315360000
       responses:
-        "200":
+        "201":
           description: Access token information
           schema:
             $ref: "#/definitions/UserAccessTokenResponse"
@@ -1241,7 +1316,7 @@ paths:
           type: string
         - name: id
           in: path
-          description: Access token identifier 
+          description: Access token identifier (the token itself)
           required: true
           type: string
       responses:
@@ -1273,7 +1348,7 @@ paths:
           type: string
         - name: id 
           in: path
-          description: Access token identifier 
+          description: Access token identifier (the token itself)
           required: true
           type: string
       responses:
@@ -1481,6 +1556,12 @@ paths:
           description: Device Serial
           required: true
           type: string
+        - name: options
+          in: body
+          description: Remote debug options; the client address of the request is always accepted
+          required: false
+          schema:
+            $ref: "#/definitions/RemoteConnectPayload"
       responses:
         "200":
           description: Remote Connect User Device Request Status
@@ -1527,11 +1608,52 @@ paths:
             $ref: "#/definitions/UnexpectedErrorResponse"
       security:
         - accessTokenAuth: []
+  /user/devices/{serial}/reboot:
+    x-swagger-router-controller: user
+    post:
+      summary: Reboot
+      description: >
+        Reboots a device you are using. By default the device is released as it leaves, exactly
+        as any other reboot; pass keepOwnership to have it kept for you while it is away so the
+        session survives. Answers once the request has been dispatched: a reboot cannot be
+        acknowledged, since it disconnects the worker that would answer. Poll the device until
+        it is present and ready again.
+      operationId: rebootUserDeviceBySerial
+      tags:
+        - user
+      parameters:
+        - name: serial
+          in: path
+          description: Device Serial
+          required: true
+          type: string
+        - name: keepOwnership
+          in: query
+          description: Keep the device for you while it reboots instead of releasing it
+          required: false
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: Device Reboot Requested
+          schema:
+            $ref: "#/definitions/Response"
+        default:
+          description: >
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => device is not controlled by the user
+              * 404: Not Found => unknown device
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/UnexpectedErrorResponse"
+      security:
+        - accessTokenAuth: []
   /user/fullAccessTokens:
     x-swagger-router-controller: user
     get:
       summary: Gets your access tokens
-      description: Gets your access tokens; note that all fields are returned in reponse including the 'id' one 
+      description: Gets your access tokens, their titles; the id of a token (its secret) is given once, by its creation
       operationId: getAccessTokens
       tags:
         - user
@@ -1563,6 +1685,15 @@ paths:
           description: Access token title 
           required: true
           type: string
+        - name: ttl
+          in: query
+          description: >
+            The lifetime of the token in seconds (60 to 315360000); without it the token does not expire.
+            The token is refused from its expiresAt on.
+          required: false
+          type: integer
+          minimum: 60
+          maximum: 315360000
       responses:
         "201":
           description: Access token information
@@ -1625,7 +1756,7 @@ paths:
       parameters:
         - name: id
           in: path
-          description: Access token identifier
+          description: Access token identifier (the token itself)
           required: true
           type: string
       responses:
@@ -1652,7 +1783,7 @@ paths:
       parameters:
         - name: id 
           in: path
-          description: Access token identifier
+          description: Access token identifier (the token itself)
           required: true
           type: string
       responses:
@@ -1878,7 +2009,7 @@ paths:
       security:
         - accessTokenAuth: []
     put:
-      summary: Adds device information
+      summary: Adds device informatin
       description: Adds device information
       operationId: putDeviceBySerial
       consumes:
@@ -1894,7 +2025,8 @@ paths:
         - name: device
           in: body
           description: >
-            Information to add for device. Supports only notes-field and status change(Disconnected).
+            Information to add for device: the note and the status of the device, also wrapped in `device`
+            (`{"device": {"status": "busy", "owner": {"name": "..."}}}`, the form mcloud-grid sends).
           required: true
           schema:
             $ref: "#/definitions/DevicePayload"
@@ -1917,7 +2049,7 @@ paths:
       security:
         - accessTokenAuth: [ ]
   /devices/{serial}/size:
-    x-swagger-router-controller: devices
+    x-swagger-router-controller: zebrunner
     get:
       summary: Gets the size of a device
       description: Gets the size of a device
@@ -1938,10 +2070,13 @@ paths:
         default:
           description: >
             Unexpected Error:
+              * 401: Unauthorized => bad credentials
               * 404: Not Found => unknown device
               * 500: Internal Server Error
           schema:
             $ref: "#/definitions/ErrorResponse"
+      security:
+        - accessTokenAuth: []
   /devices/groups/{id}:
     x-swagger-router-controller: devices
     put:
@@ -2032,7 +2167,7 @@ paths:
       security:
         - accessTokenAuth: []
   /devices/{serial}/owner:
-    x-swagger-router-controller: devices
+    x-swagger-router-controller: zebrunner
     get:
       summary: Gets the group owner of a device
       description: Gets the group owner of a device
@@ -2053,10 +2188,13 @@ paths:
         default:
           description: >
             Unexpected Error:
+              * 401: Unauthorized => bad credentials
               * 404: Not Found => unknown device
               * 500: Internal Server Error
           schema:
             $ref: "#/definitions/ErrorResponse"
+      security:
+        - accessTokenAuth: []
   /devices/{serial}/groups:
     x-swagger-router-controller: devices
     get:
@@ -2091,11 +2229,12 @@ paths:
             $ref: "#/definitions/UnexpectedErrorResponse"
       security:
         - accessTokenAuth: []
-  /devices/{serial}/type: 
-    x-swagger-router-controller: devices
+  /devices/{serial}/type:
+    x-swagger-router-controller: zebrunner
     get:
       summary: Gets the type of a device
-      description: Gets the type of a device
+      description: >
+        Gets the type of an iOS device, as WebDriverAgent reported it: `iPhone` (also an iPad) or `Apple TV`
       operationId: getDeviceType
       tags:
         - user
@@ -2113,10 +2252,47 @@ paths:
         default:
           description: >
             Unexpected Error:
-              * 404: Not Found => unknown device
+              * 401: Unauthorized => bad credentials
+              * 404: Not Found => unknown device, or a device without a type (not iOS, or not read yet)
               * 500: Internal Server Error
           schema:
             $ref: "#/definitions/ErrorResponse"
+      security:
+        - accessTokenAuth: []
+  /user/devices/{serial}/keepalive:
+    x-swagger-router-controller: zebrunner
+    post:
+      summary: Keeps the reservation of a device
+      description: >
+        The reservation of a device you use lasts its timeout from now: the timeout counts the time
+        without a message for the device, and an automation session (mcloud-grid) sends none. A
+        device that is no longer yours is answered 403
+      operationId: keepUserDeviceBySerial
+      tags:
+        - user
+      parameters:
+        - name: serial
+          in: path
+          description: Device Serial
+          required: true
+          type: string
+      responses:
+        "200":
+          description: The reservation is kept
+          schema:
+            $ref: "#/definitions/Response"
+        default:
+          description: >
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => device is not used by the user
+              * 404: Not Found => unknown device
+              * 500: Internal Server Error
+              * 504: Gateway Time-out => device is not responding
+          schema:
+            $ref: "#/definitions/UnexpectedErrorResponse"
+      security:
+        - accessTokenAuth: []
   /devices/{serial}/bookings:
     x-swagger-router-controller: devices
     get:
@@ -2225,6 +2401,484 @@ paths:
             $ref: "#/definitions/UnexpectedErrorResponse"
       security:
         - accessTokenAuth: []
+  /metrics:
+    x-swagger-router-controller: metrics
+    get:
+      summary: Gets the platform metrics
+      description: Returns the device, user and group counters of the whole platform using the Prometheus text exposition format; this is a privileged operation reserved to the administrator user because the returned counters cover all the objects of the platform, whatever the group they belong to
+      operationId: getMetrics
+      produces:
+        - text/plain
+        - application/json
+      tags:
+        - metrics
+        - admin
+      responses:
+        "200":
+          description: Platform metrics using the Prometheus text exposition format
+          schema:
+            type: string
+        default:
+          description: >
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => privileged operation (admin)
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/UnexpectedErrorResponse"
+      security:
+        - accessTokenAuth: []
+  # Fork (Zebrunner): the enrolled device hosts, lib/units/api/controllers/zebrunner-nodes.ts and
+  # ZEBRUNNER.md#nodes-enrollment. The bodies are checked by the controller, every error is a generic
+  # {"success": false} (the reason is in the log of the unit)
+  /nodes:
+    x-swagger-router-controller: zebrunner-nodes
+    get:
+      summary: Gets the enrolled nodes
+      description: Returns the enrolled device hosts (nodes), active and revoked
+      operationId: getNodes
+      tags:
+        - nodes
+        - admin
+      responses:
+        "200":
+          description: The nodes
+          schema:
+            $ref: "#/definitions/NodeListResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => privileged operation (admin)
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/NodeErrorResponse"
+      security:
+        - accessTokenAuth: []
+  /nodes/invites:
+    x-swagger-router-controller: zebrunner-nodes
+    post:
+      summary: Creates an invite of a node
+      description: >
+        Creates a single-use invite of the node of the label at the address (IPv4 address or host name, not loopback,
+        link-local, multicast or the address of another node), valid for ttlMinutes (1..1440, 60 by default). It
+        invalidates the other unused invites of the label. An invite of the label of an enrolled node re-enrolls it
+        (rotation of its token and key). The invite is shown once. With the WireGuard tunnel of the nodes
+        (--nodes-wg-*) the address is the address of the node in the tunnel: an IPv4 address of a host of the
+        network of the tunnel, not the head
+      operationId: createNodeInvite
+      tags:
+        - nodes
+        - admin
+      parameters:
+        - name: body
+          in: body
+          description: "{label, address, ttlMinutes?}"
+          required: false
+          schema:
+            $ref: "#/definitions/NodeInvitePayload"
+      responses:
+        "201":
+          description: The invite
+          schema:
+            $ref: "#/definitions/NodeInviteResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 400: Bad Request => invalid label, address or ttlMinutes, the address of another node, or an address
+                outside the WireGuard network of the nodes
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => privileged operation (admin)
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/NodeErrorResponse"
+      security:
+        - accessTokenAuth: []
+  /nodes/enroll:
+    x-swagger-router-controller: zebrunner-nodes
+    post:
+      summary: Enrolls a node
+      description: >
+        Enrolls the node of an invite with its CURVE public key and returns its node token (shown once) and what it
+        needs to connect. No authentication: the invite is the credential (stf-proxy rate limits the route). With
+        the WireGuard tunnel of the nodes (--nodes-wg-*) the node also gives its WireGuard public key (wgPublicKey,
+        required, unique) and gets the settings of the tunnel (wireguard); without it wgPublicKey is ignored
+      operationId: enrollNode
+      tags:
+        - nodes
+      parameters:
+        - name: body
+          in: body
+          description: "{invite, label, publicKey, wgPublicKey?}"
+          required: false
+          schema:
+            $ref: "#/definitions/NodeEnrollPayload"
+      responses:
+        "200":
+          description: The node token and the settings of the node
+          schema:
+            $ref: "#/definitions/NodeEnrollResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 400: Bad Request => malformed request
+              * 403: Forbidden => invalid invite, label or key, or no valid WireGuard key with the tunnel
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/NodeErrorResponse"
+  /nodes/verify:
+    x-swagger-router-controller: zebrunner-nodes
+    post:
+      summary: Verifies a node token
+      description: Answers 200 only if the token is the token of an active node whose address is the host (mcloud-grid)
+      operationId: verifyNode
+      tags:
+        - nodes
+        - admin
+      parameters:
+        - name: body
+          in: body
+          description: "{token, host}"
+          required: false
+          schema:
+            $ref: "#/definitions/NodeVerifyPayload"
+      responses:
+        "200":
+          description: The node
+          schema:
+            $ref: "#/definitions/NodeVerifyResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => not the token of an active node at the host, or privileged operation (admin)
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/NodeErrorResponse"
+      security:
+        - accessTokenAuth: []
+  /nodes/relay:
+    x-swagger-router-controller: zebrunner-nodes
+    get:
+      summary: Gets the devices of the adb relay
+      description: >
+        Returns every Android device bound to an active node, present or not, with the registered address of the
+        node and the connect port of the device, for the adb relay of mcloud
+      operationId: getNodeRelay
+      tags:
+        - nodes
+        - admin
+      responses:
+        "200":
+          description: The devices
+          schema:
+            $ref: "#/definitions/NodeRelayResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => privileged operation (admin)
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/NodeErrorResponse"
+      security:
+        - accessTokenAuth: []
+  /nodes/self:
+    x-swagger-router-controller: zebrunner-nodes
+    get:
+      summary: Gets what STF knows of the node of the token
+      description: >
+        The diagnostics of an enrolled node, with its node token (Authorization: Bearer mcn1.<label>.<secret>): the
+        node and the devices bound to it or whose last registration claimed it (bound: bound to the node with its
+        current token)
+      operationId: getNodeSelf
+      tags:
+        - nodes
+      parameters:
+        - name: Authorization
+          in: header
+          description: "Bearer <node token>"
+          required: false
+          type: string
+      responses:
+        "200":
+          description: The node and its devices
+          headers:
+            X-MCloud-Node:
+              description: The label of the node (stf-proxy passes it to the MDM)
+              type: string
+          schema:
+            $ref: "#/definitions/NodeSelfResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 401: Unauthorized => no or invalid node token
+              * 403: Forbidden => revoked node
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/NodeErrorResponse"
+  /nodes/self/devices/{serial}:
+    x-swagger-router-controller: zebrunner-nodes
+    put:
+      summary: Marks a device of the node of the token Unhealthy
+      description: >
+        A node, with its node token (Authorization: Bearer <node token>), sets the note of a device bound to it
+        and marks it Unhealthy (the errors of the device Appium meets): only note and status Unhealthy, also
+        wrapped in device; the note is cut at 2000 characters
+      operationId: putNodeSelfDevice
+      tags:
+        - nodes
+      consumes:
+        - application/json
+      parameters:
+        - name: Authorization
+          in: header
+          description: "Bearer <node token>"
+          required: false
+          type: string
+        - name: serial
+          in: path
+          description: Device identifier (serial)
+          required: true
+          type: string
+        - name: device
+          in: body
+          description: "{\"note\": \"...\", \"status\": \"Unhealthy\"}, either or both, also in device"
+          required: true
+          schema:
+            type: object
+      responses:
+        "200":
+          description: Updated
+          schema:
+            $ref: "#/definitions/NodeSuccessResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 400: Bad Request => anything else than a note and the status Unhealthy
+              * 401: Unauthorized => no or invalid node token
+              * 403: Forbidden => revoked node
+              * 404: Not Found => no device of the serial bound to the node
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/NodeErrorResponse"
+  /nodes/{label}:
+    x-swagger-router-controller: zebrunner-nodes
+    delete:
+      summary: Deletes a revoked node
+      description: Deletes a revoked node and its invites
+      operationId: deleteNode
+      tags:
+        - nodes
+        - admin
+      parameters:
+        - name: label
+          in: path
+          description: Label of the node
+          required: true
+          type: string
+      responses:
+        "200":
+          description: Deleted
+          schema:
+            $ref: "#/definitions/NodeSuccessResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 400: Bad Request => unknown or not revoked node
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => privileged operation (admin)
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/NodeErrorResponse"
+      security:
+        - accessTokenAuth: []
+  /nodes/{label}/revoke:
+    x-swagger-router-controller: zebrunner-nodes
+    post:
+      summary: Revokes a node
+      description: >
+        Revokes a node: its token and key stop working (new ZeroMQ connections of the key are refused, existing ones
+        last until the triproxies restart), its invites and the binding of its devices go
+      operationId: revokeNode
+      tags:
+        - nodes
+        - admin
+      parameters:
+        - name: label
+          in: path
+          description: Label of the node
+          required: true
+          type: string
+      responses:
+        "200":
+          description: Revoked
+          schema:
+            $ref: "#/definitions/NodeSuccessResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 400: Bad Request => unknown node
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => privileged operation (admin)
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/NodeErrorResponse"
+      security:
+        - accessTokenAuth: []
+  /zebrunner/screen-auth:
+    x-swagger-router-controller: zebrunner-nodes
+    get:
+      summary: Authorizes a screen
+      description: >
+        The auth_request of the screens of stf-proxy: 204 only if the user (session cookie or access token) uses the
+        device of X-Original-URI (/d/<host>/<serial>/<port>/), or is an admin, and the host and port are the address
+        of the active node the device is bound to and its screen port. The 204 has the screen ticket the node takes
+        (X-MCloud-Screen-Ticket, ZEBRUNNER.md#screens)
+      operationId: getScreenAuth
+      tags:
+        - user
+      parameters:
+        - name: X-Original-URI
+          in: header
+          description: The URI of the screen, /d/<host>/<serial>/<port>/
+          required: false
+          type: string
+      responses:
+        "204":
+          description: Allowed
+          headers:
+            X-MCloud-Screen-Ticket:
+              type: string
+              description: The screen ticket for the node of the device, valid for 60 seconds
+        default:
+          description: >
+            Unexpected Error:
+              * 401: Unauthorized => bad credentials
+              * 403: Forbidden => not allowed
+              * 500: Internal Server Error
+      security:
+        - accessTokenAuth: []
+  /zebrunner/hub-auth:
+    x-swagger-router-controller: zebrunner-hub-auth
+    get:
+      summary: Authorizes a request of the grid
+      description: >
+        The auth_request of the grid of stf-proxy (/mcloud): 204 with the user in X-MCloud-User, X-MCloud-Admin
+        and X-MCloud-Token (the access token of the request) when the access token of the request (Authorization:
+        Basic <any name>:<token> or Bearer <token>) is valid, or for the scopes console and admin the session
+        cookie; the scope admin needs an admin. No authentication of the API unit: the route checks the
+        credential itself, stf-proxy does not let the users call it
+      operationId: getHubAuth
+      tags:
+        - user
+      parameters:
+        - name: scope
+          in: query
+          description: hub (the WebDriver hub, an access token only), console (the console of the grid) or admin
+          required: false
+          type: string
+      responses:
+        "204":
+          description: Allowed
+        default:
+          description: >
+            Unexpected Error:
+              * 400: Bad Request => unknown scope
+              * 401: Unauthorized => no or invalid credential
+              * 403: Forbidden => not an admin
+              * 500: Internal Server Error
+  /zebrunner/nodes/keys:
+    x-swagger-router-controller: zebrunner-nodes
+    get:
+      summary: Gets the CURVE keys of the nodes
+      description: >
+        The keys of the active nodes and the refused ones (revoked nodes, retired keys) for the ZAP handler of the
+        triproxies; only for the server units (x-stf-internal-token with STF_STORAGE_TOKEN)
+      operationId: getNodeKeys
+      tags:
+        - nodes
+      parameters:
+        - name: x-stf-internal-token
+          in: header
+          description: STF_STORAGE_TOKEN
+          required: false
+          type: string
+      responses:
+        "200":
+          description: The keys
+          schema:
+            $ref: "#/definitions/NodeKeysResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 403: Forbidden => not a server unit
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/NodeErrorResponse"
+  /zebrunner/nodes/wireguard:
+    x-swagger-router-controller: zebrunner-nodes
+    get:
+      summary: Gets the WireGuard peers of the head
+      description: >
+        The active nodes with a WireGuard key (a revoked node is left out), the peers of the WireGuard interface of
+        the head (ZEBRUNNER.md#wireguard-tunnel); only for the server units (x-stf-internal-token with
+        STF_STORAGE_TOKEN)
+      operationId: getNodeWireguard
+      tags:
+        - nodes
+      parameters:
+        - name: x-stf-internal-token
+          in: header
+          description: STF_STORAGE_TOKEN
+          required: false
+          type: string
+      responses:
+        "200":
+          description: The peers
+          schema:
+            $ref: "#/definitions/NodeWireguardResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 403: Forbidden => not a server unit
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/NodeErrorResponse"
+  /zebrunner/nodes/token:
+    x-swagger-router-controller: zebrunner-nodes
+    post:
+      summary: Checks a node token
+      description: >
+        Answers 200 only if the token is the token of an active node, for the storage units; only for the server units
+        (x-stf-internal-token with STF_STORAGE_TOKEN)
+      operationId: checkNodeToken
+      tags:
+        - nodes
+      parameters:
+        - name: x-stf-internal-token
+          in: header
+          description: STF_STORAGE_TOKEN
+          required: false
+          type: string
+        - name: body
+          in: body
+          description: "{token}"
+          required: false
+          schema:
+            $ref: "#/definitions/NodeTokenPayload"
+      responses:
+        "200":
+          description: The node of the token
+          schema:
+            $ref: "#/definitions/NodeTokenResponse"
+        default:
+          description: >
+            Unexpected Error:
+              * 403: Forbidden => not the token of an active node, or not a server unit
+              * 500: Internal Server Error
+          schema:
+            $ref: "#/definitions/NodeErrorResponse"
   /swagger.json:
     x-swagger-pipe: swagger_raw
 definitions:
@@ -2348,13 +3002,62 @@ definitions:
         type: string
       user:
         type: object
+  AlertMessage:
+    type: object
+    properties:
+      activation:
+        description: Enable or disablee the alert message
+        type: string
+      data:
+        description: Alert message text to display
+        type: string
+      level:
+        description: Alert message level
+        type: string
+  AlertMessageResponse:
+    required:
+      - success
+      - description
+      - alertMessage
+    properties:
+      success:
+        type: boolean
+      description:
+        type: string
+      alertMessage:
+        $ref: '#/definitions/AlertMessage'
+  AlertMessagePayload:
+    description: Payload object for updating the alert message
+    properties:
+      activation:
+        description: Enable or disablee the alert message
+        type: string
+        enum:
+          - 'True'
+          - 'False'
+      data:
+        description: Alert message text to display
+        type: string
+      level:
+        description: Alert message level
+        type: string
+        enum:
+          - Information
+          - Warning
+          - Critical
   Token:
     type: object
     properties:
       id:
         type: string
+        description: >
+          The secret of the token, in the answer of its creation only (and of GET with it); STF keeps its hash
       title:
         type: string
+      expiresAt:
+        type: string
+        format: date-time
+        description: The expiry of the token, null when it does not expire
   UserAccessTokenResponse:
     required:
       - success
@@ -2409,7 +3112,7 @@ definitions:
         type: array
         items:
           type: object
-  SizeResponse: 
+  SizeResponse:
     required:
       - height
       - width
@@ -2423,7 +3126,7 @@ definitions:
       - email
       - name
     properties:
-      email: 
+      email:
         type: string
       name:
         type: string
@@ -2433,6 +3136,9 @@ definitions:
     properties:
       type:
         type: string
+        enum:
+          - iPhone
+          - Apple TV
   DeviceResponse:
     required:
       - success
@@ -2457,6 +3163,18 @@ definitions:
         type: string
       remoteConnectUrl:
         type: string
+  RemoteConnectPayload:
+    description: >
+      Fork (Zebrunner): the remote debug accepts connections from the addresses of the user only
+      (ZEBRUNNER.md#remote-debug): the client of the request, and these addresses, e.g. the host
+      that runs adb when another host asks for the remote debug
+    properties:
+      addresses:
+        description: IP addresses (no networks), up to 8
+        type: array
+        maxItems: 8
+        items:
+          type: string
   AddUserDevicePayload:
     description: payload object for adding device to user
     required:
@@ -2522,16 +3240,30 @@ definitions:
         description: Comma-separated list of emails
         type: string
   DevicePayload:
-    description: payload object for adding device information
+    description: payload object for adding device information, the fields or the same fields in `device`
+    allOf:
+      - $ref: "#/definitions/DeviceInfoPayload"
+      - properties:
+          device:
+            $ref: "#/definitions/DeviceInfoPayload"
+  DeviceInfoPayload:
     properties:
       note:
         description: Device Note
         type: string
       status:
-        description: Device status
+        description: >
+          Device status, case-insensitive (lib/units/api/helpers/device-status.ts): disconnected, offline,
+          available, busy (needs owner.name), unauthorized, preparing, unhealthy; another one is refused with 400
         type: string
-        enum: 
-         - Disconnected
+      owner:
+        description: The user of a busy device
+        type: object
+        properties:
+          name:
+            type: string
+          email:
+            type: string
   DevicesPayload:
     description: Payload object for adding/removing devices
     properties:
@@ -2543,6 +3275,232 @@ definitions:
       - message
     properties:
       message:
+        type: string
+  # Fork (Zebrunner): the enrolled device hosts
+  NodeErrorResponse:
+    required:
+      - success
+    properties:
+      success:
+        type: boolean
+        default: false
+  NodeSuccessResponse:
+    required:
+      - success
+    properties:
+      success:
+        type: boolean
+  Node:
+    properties:
+      label:
+        type: string
+      address:
+        type: string
+      publicKey:
+        type: string
+      wgPublicKey:
+        type: string
+        description: The WireGuard public key of the node, null without the tunnel
+      wireguard:
+        type: boolean
+        description: Whether the node has a WireGuard key
+      status:
+        type: string
+        enum:
+          - active
+          - revoked
+      createdAt:
+        type: string
+      revokedAt:
+        type: string
+      lastSeenAt:
+        type: string
+  NodeListResponse:
+    required:
+      - nodes
+    properties:
+      nodes:
+        type: array
+        items:
+          $ref: "#/definitions/Node"
+  NodeInvitePayload:
+    description: "label: ^[a-z0-9][a-z0-9-]{0,39}$; address: IPv4 address or host name; ttlMinutes: 1..1440"
+    type: object
+  NodeInviteResponse:
+    required:
+      - invite
+      - label
+      - address
+      - expiresAt
+    properties:
+      invite:
+        type: string
+      label:
+        type: string
+      address:
+        type: string
+      expiresAt:
+        type: string
+  NodeEnrollPayload:
+    description: >
+      invite: mci1.<secret>; label: the label of the invite; publicKey: the CURVE public key, 64 hex; wgPublicKey:
+      the WireGuard public key, base64 of 32 bytes (required with the WireGuard tunnel, else ignored)
+    type: object
+  NodeEnrollResponse:
+    required:
+      - nodeToken
+      - label
+      - address
+      - stfUrl
+      - endpoints
+    properties:
+      nodeToken:
+        type: string
+      label:
+        type: string
+      address:
+        type: string
+      serverPublicKey:
+        type: string
+      stfUrl:
+        type: string
+      endpoints:
+        properties:
+          sub:
+            type: string
+          push:
+            type: string
+          appDealer:
+            type: string
+          devDealer:
+            type: string
+      wireguard:
+        description: The settings of the WireGuard tunnel, only with the tunnel (--nodes-wg-*)
+        required:
+          - endpoint
+          - publicKey
+          - serverAddress
+          - address
+          - network
+          - persistentKeepalive
+        properties:
+          endpoint:
+            type: string
+            description: host:port, the public UDP endpoint of the head
+          publicKey:
+            type: string
+            description: The WireGuard public key of the head
+          serverAddress:
+            type: string
+            description: The WireGuard address of the head
+          address:
+            type: string
+            description: The WireGuard address of the node, its address
+          network:
+            type: string
+            description: The network of the tunnel (CIDR)
+          persistentKeepalive:
+            type: integer
+  NodeVerifyPayload:
+    description: "token: mcn1.<label>.<secret>; host: the host of the node URL"
+    type: object
+  NodeVerifyResponse:
+    required:
+      - label
+      - address
+    properties:
+      label:
+        type: string
+      address:
+        type: string
+  NodeRelayResponse:
+    required:
+      - devices
+    properties:
+      devices:
+        type: array
+        items:
+          properties:
+            serial:
+              type: string
+            label:
+              type: string
+            address:
+              type: string
+            connectPort:
+              type: integer
+  NodeSelfResponse:
+    required:
+      - label
+      - address
+      - status
+      - devices
+    properties:
+      label:
+        type: string
+      address:
+        type: string
+      status:
+        type: string
+      lastSeenAt:
+        type: string
+      devices:
+        type: array
+        items:
+          properties:
+            serial:
+              type: string
+            platform:
+              type: string
+            present:
+              type: boolean
+            bound:
+              type: boolean
+            screenPort:
+              type: integer
+            connectPort:
+              type: integer
+  NodeKeysResponse:
+    required:
+      - allowed
+      - denied
+    properties:
+      allowed:
+        type: array
+        items:
+          type: string
+      denied:
+        type: array
+        items:
+          type: string
+  NodeWireguardResponse:
+    required:
+      - peers
+    properties:
+      peers:
+        type: array
+        items:
+          required:
+            - label
+            - publicKey
+            - address
+          properties:
+            label:
+              type: string
+            publicKey:
+              type: string
+              description: The WireGuard public key of the node
+            address:
+              type: string
+              description: The WireGuard address of the node, its address
+  NodeTokenPayload:
+    description: "token: mcn1.<label>.<secret>"
+    type: object
+  NodeTokenResponse:
+    required:
+      - label
+    properties:
+      label:
         type: string
 securityDefinitions:
   accessTokenAuth:
