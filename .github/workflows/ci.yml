@@ -10,6 +10,8 @@ on:
   pull_request:
   push:
     branches: [master, develop]
+    # Fork (Zebrunner): a tag <VERSION> on main is a release (ZEBRUNNER.md#build); the paths are not filtered for a tag
+    tags: ["[0-9]*"]
     paths-ignore: ['**.md', 'doc/**', 'LICENSE', '.github/ISSUE_TEMPLATE/**']
   schedule:
     # Fork (Zebrunner): every supported version, every night.
@@ -990,17 +992,29 @@ jobs:
             exit 1
           fi
 
-  # Fork (Zebrunner): the image of a merge into develop to public.ecr.aws once
+  # Fork (Zebrunner): the image of a merge into develop and of a release to public.ecr.aws once
   # Report passed (the file VERSION, ZEBRUNNER.md#build). arm64 is built with QEMU.
   # Report does not wait for device legs on a push: they run in the nightly run.
   publish:
     name: Publish
     needs: report
     # the explicit result of report: the implicit success() is false when a device leg before it is skipped (a push)
-    if: ${{ !cancelled() && needs.report.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/develop' }}
+    if: ${{ !cancelled() && needs.report.result == 'success' && github.event_name == 'push' && (github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/tags/')) }}
     permissions:
       contents: read
       id-token: write
     uses: zebrunner/mcloud-conventions/.github/workflows/docker-publish.yml@v1
     with:
       timeout-minutes: 120
+
+  # Fork (Zebrunner): the GitHub release of a tag after Publish (ZEBRUNNER.md#build)
+  release:
+    name: Release
+    needs: publish
+    # the explicit result of publish: the implicit success() is false when a device leg before it is skipped (a push)
+    if: ${{ !cancelled() && needs.publish.result == 'success' && github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') }}
+    permissions:
+      contents: write
+    uses: zebrunner/mcloud-conventions/.github/workflows/release.yml@v1
+    with:
+      image: ${{ needs.publish.outputs.image }}

@@ -95,6 +95,9 @@ The file `VERSION` is the release of the fork in work (bumped by hand after a re
 every merge into `develop` after `Report` passed (on a push without the device legs, see [CI](#ci)): `public.ecr.aws/zebrunner/stf:<VERSION>-develop-<sha>` (7 characters
 of the commit) and `<VERSION>-develop-latest`, by the reusable workflow `docker-publish.yml` of
 [mcloud-conventions](https://github.com/zebrunner/mcloud-conventions) over `make push`.
+A release of the fork is the tag `<VERSION>` of a merge of `develop` into `main` (CONVENTIONS.md#versions of
+mcloud-conventions): after `Report` its `Publish` job pushes `public.ecr.aws/zebrunner/stf:<VERSION>` and its `Release`
+job (`release.yml` of mcloud-conventions) creates the GitHub release; the `v*` releases of upstream are not made here.
 The workflows of upstream publish nothing from the fork: `Docker` (`docker.yml`) only builds the images of the pull
 requests (the arm64 one: the Compose job of CI builds and tests the amd64 image), `Docker Debian`
 (`zebrunner-docker-debian.yml`) the Debian image of upstream (`Dockerfile-debian-x86_64`) when a pull request changes
