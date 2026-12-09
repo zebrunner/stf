@@ -9,7 +9,6 @@ Deploy it with the farm: the installation guide of [Zebrunner MCloud](https://gi
 | Tag | The image |
 | --- | --- |
 | `<version>`, e.g. `3.1` | a release, never overwritten: [the releases](https://github.com/zebrunner/stf/releases) |
-| `<version>-develop-latest` | the newest build of the `develop` branch |
-| `<version>-develop-<sha>` | the build of a commit of `develop` (its first 7 characters) |
+| `<version>-develop-latest` | the newest build of the `develop` branch, the only one kept (its label `org.opencontainers.image.version` is `<version>-develop-<sha>`, the first 7 characters of the commit) |
 
 Use a release in production. The other tags are the builds of the earlier processes and are not supported.
