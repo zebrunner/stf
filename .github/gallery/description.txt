@@ -1,0 +1,1 @@
+STF (Smartphone Test Farm) of Zebrunner MCloud: remote control of real Android, iOS and tvOS devices from a browser. A fork of DeviceFarmer/stf with iOS devices, Zebrunner sign-in and enrolled device hosts.
