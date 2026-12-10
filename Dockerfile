@@ -6,7 +6,7 @@
 # python3, cmake, the -dev packages, the JDK), the image gets /app, its
 # node_modules, node and the runtime packages only. The base is pinned by the
 # digest of its multi-platform index (Dependabot updates it).
-FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db AS deps
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS deps
 
 ARG TARGETARCH
 
@@ -101,7 +101,7 @@ RUN set -x && \
     rm -rf doc .github .tx .semaphore *.md *.yaml LICENSE Dockerfile* \
       .eslintrc .nvmrc .tool-versions res/.eslintrc
 
-FROM ubuntu:26.04@sha256:d66b366dac61b575bee2aef07e9c26e8070096fbe84a3d4d3eb0da069b5d76db
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 # Sneak the stf executable into $PATH.
 ENV PATH=/app/bin:$PATH
