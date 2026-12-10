@@ -70,8 +70,8 @@ go-ios, socat and curl, which the `ios-device` unit and the scripts of the devic
 ## Build
 
 ```bash
-make build VERSION=3.2   # public.ecr.aws/zebrunner/stf:3.2 in the local docker
-make push VERSION=3.2    # linux/amd64 and linux/arm64 built by docker buildx and pushed: docker login public.ecr.aws first
+make build VERSION=3.1.1   # public.ecr.aws/zebrunner/stf:3.1.1 in the local docker
+make push VERSION=3.1.1    # linux/amd64 and linux/arm64 built by docker buildx and pushed: docker login public.ecr.aws first
 ```
 
 `make build` builds the image for the platform of this machine, `make push` builds `linux/amd64` and `linux/arm64`
@@ -92,8 +92,8 @@ instead of 160 MB; CI keeps the layers in the buildx cache of GitHub Actions (`t
 Compose job, `docker-arm64` of the `Docker` workflow).
 
 The file `VERSION` is the release of the fork in work (bumped by hand after a release), the tag of the image; the `version` of `package.json` is the upstream release the fork is merged with (`CHANGELOG.md`), it is not the version of the fork. The `Publish` job of CI pushes the image of
-every merge into `develop` after `Report` passed (on a push without the device legs, see [CI](#ci)): `public.ecr.aws/zebrunner/stf:<VERSION>-develop-<sha>` (7 characters
-of the commit) and `<VERSION>-develop-latest`, by the reusable workflow `docker-publish.yml` of
+every merge into `develop` after `Report` passed (on a push without the device legs, see [CI](#ci)): `public.ecr.aws/zebrunner/stf:<VERSION>-develop-latest`, the only image of
+`develop` kept (its label `org.opencontainers.image.version` is `<VERSION>-develop-<sha>`, 7 characters of the commit), by the reusable workflow `docker-publish.yml` of
 [mcloud-conventions](https://github.com/zebrunner/mcloud-conventions) over `make push`.
 A release of the fork is the tag `<VERSION>` of a merge of `develop` into `main` (CONVENTIONS.md#versions of
 mcloud-conventions): after `Report` its `Publish` job pushes `public.ecr.aws/zebrunner/stf:<VERSION>` and its `Release`
