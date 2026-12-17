@@ -49,6 +49,12 @@ describe('enhanceDevice', () => {
     expect(charged.enhancedBatteryPercentage).toBe('50%')
     expect(charged.enhancedBatteryHealth).toBe('Good')
     expect(charged.enhancedBatteryTemp).toBe('30°C')
+
+    const unknown = enhanceDevice(device({battery: {
+      health: 'unknown', level: 100, scale: 100, source: 'usb', status: 'full', voltage: 4.4
+    }}))
+    expect(unknown.enhancedBatteryHealth).toBe('-')
+    expect(unknown.enhancedBatteryTemp).toBe('-')
   })
 
   it('links non email owners to the user page', () => {

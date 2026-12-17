@@ -185,7 +185,8 @@ export function enhanceDevice(device: Device): Device {
     device.enhancedBatteryHealth = lookup(batteryHealths, device.battery.health)
     device.enhancedBatterySource = lookup(batterySources, device.battery.source)
     device.enhancedBatteryStatus = lookup(batteryStatuses, device.battery.status)
-    device.enhancedBatteryTemp = `${device.battery.temp}°C`
+    device.enhancedBatteryTemp =
+      typeof device.battery.temp === 'number' ? `${device.battery.temp}°C` : '-'
   }
 
   if (device.owner) {

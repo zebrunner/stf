@@ -8,14 +8,15 @@ export interface WifiRow {
   value: string
 }
 
-// wifiRows <network>: SSID, signal and channel of the Wi-Fi link, none without one
+// wifiRows <network>: SSID, signal and channel of the Wi-Fi link, none without one; no SSID when
+// iOS hides it (iOS 26 and later)
 export function wifiRows(network?: DeviceNetwork | null): WifiRow[] {
-  if (!network?.ssid) {
+  if (typeof network?.rssi !== 'number') {
     return []
   }
   const snr = typeof network.snr === 'number' ? `, SNR ${network.snr} dB` : ''
   return [
-    {label: gettext('SSID'), value: network.ssid}
+    ...(network.ssid ? [{label: gettext('SSID'), value: network.ssid}] : [])
     , {label: gettext('Signal'), value: `${network.rssi} dBm${snr}`}
     , {label: gettext('Channel'), value: `${network.channel} (${network.bandwidth} MHz)`}
   ]
