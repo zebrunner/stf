@@ -321,7 +321,7 @@ const definitions: Record<string, DeviceColumn> = {
   )
   , batteryTemp: numberColumn(
     gettext('Battery Temp')
-    , (device) => (device.battery ? device.battery.temp : null)
+    , (device) => device.battery?.temp ?? null
     , (value) => (value === null ? '' : `${value}°C`)
   )
   , provider: textColumn(gettext('Location'), (device) => device.provider?.name || '')

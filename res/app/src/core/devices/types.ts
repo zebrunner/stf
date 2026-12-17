@@ -50,7 +50,8 @@ export interface DeviceBattery {
   scale: number
   source: string
   status: string
-  temp: number
+  // none when the device does not tell it (iOS 27)
+  temp?: number
   voltage: number
 }
 

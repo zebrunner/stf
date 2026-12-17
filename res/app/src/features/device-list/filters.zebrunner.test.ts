@@ -1,6 +1,7 @@
 // Fork (Zebrunner): the filters of the columns zebrunner/stf#889 reported as not filtering
 import {describe, expect, it} from 'vitest'
 import type {Device} from '@/core/devices/types'
+import {columnDefinition} from './columns'
 import {matchDevice} from './list-model'
 import {parseQuery} from './query-parser'
 
@@ -46,5 +47,13 @@ describe('device list filters (Zebrunner, #889)', () => {
   it('filters by the battery level and temperature', () => {
     expect(matching('batteryLevel:<20')).toEqual(['galaxy'])
     expect(matching('batteryTemp:>40')).toEqual(['galaxy'])
+  })
+
+  it('shows no temperature when the device does not tell it (iOS 27)', () => {
+    const iphone = {serial: 'iphone', battery: {level: 100, scale: 100}} as unknown as Device
+    const column = columnDefinition('batteryTemp')!
+    expect(column.render(iphone, {} as never)).toBe('')
+    expect(column.render(pixel, {} as never)).toBe('31°C')
+    expect(matchDevice(iphone, parseQuery('batteryTemp:<10'), columns, 'en')).toBe(false)
   })
 })
