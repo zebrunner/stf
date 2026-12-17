@@ -23,13 +23,14 @@ import extendNodesDbApi, {type NodeBinding, type NodesDbApi} from './zebrunner-n
 type DbApi = typeof import('./api.js')['default']
 type Db = typeof import('./index.js')['default']
 
-// iosNetwork <message>: the network field of a device for an IosNetworkEvent
+// iosNetwork <message>: the network field of a device for an IosNetworkEvent; a Wi-Fi link has a
+// channel, the SSID may be hidden (iOS 26 and later)
 export function iosNetwork(message: IosNetworkEventFields) {
-  var wifi = Boolean(message.ssid)
+  var wifi = Boolean(message.ssid || message.channel)
   return {
     connected: message.connected
   , type: message.type || null
-  , ssid: wifi ? message.ssid : null
+  , ssid: message.ssid || null
   , rssi: wifi ? message.rssi : null
   , snr: wifi && typeof message.snr === 'number' ? message.snr : null
   , channel: wifi ? message.channel : null
@@ -119,7 +120,7 @@ export default function extendDbApi(dbapi: DbApi, db: Db) {
   }
 
   // The battery from WDA (level and state) or go-ios (also health, temperature and voltage): an
-  // empty field is not known and keeps the stored one
+  // empty field is not known and keeps the stored one, the temperature "unknown" removes it
   dbapi.setDeviceIosBattery = function(message) {
     var battery: Record<string, unknown> = {
       source: message.source
@@ -130,7 +131,10 @@ export default function extendDbApi(dbapi: DbApi, db: Db) {
     if (message.health) {
       battery.health = message.health
     }
-    if (message.temp && message.temp !== 'n/a') {
+    if (message.temp === 'unknown') {
+      battery.temp = r.literal()
+    }
+    else if (message.temp && message.temp !== 'n/a') {
       battery.temp = Number(message.temp)
     }
     if (typeof message.voltage === 'number') {

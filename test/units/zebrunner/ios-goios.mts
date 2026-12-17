@@ -310,10 +310,35 @@ describe('zebrunner: ios-device info', function() {
     , CurrentCapacity: 41
     , DesignCapacity: 2942
     , NominalChargeCapacity: 2000
-    }))).to.deep.equal({health: 'dead', status: 'charging', level: 41, temp: '', voltage: null})
+    }))).to.deep.equal({
+      health: 'dead', status: 'charging', level: 41, temp: 'unknown', voltage: null
+    })
     expect(parseBattery(JSON.stringify({CurrentCapacity: 41})))
-      .to.include({status: 'discharging', health: 'good'})
+      .to.include({status: 'discharging', health: 'unknown'})
     expect(parseBattery('{}')).to.equal(null)
+  })
+
+  it('should not take the zeros of the battery of iOS 27 as values', function() {
+    // go-ios tells 0 for the keys iOS 27 no longer has
+    expect(parseBattery(JSON.stringify({
+      InstantAmperage: 2
+    , Temperature: 0
+    , Voltage: 4366
+    , IsCharging: false
+    , CurrentCapacity: 100
+    , DesignCapacity: 0
+    , NominalChargeCapacity: 0
+    , CycleCount: 40
+    }))).to.deep.equal({
+      health: 'unknown', status: 'full', level: 100, temp: 'unknown', voltage: 4.366
+    })
+    // a battery that is really at 0 °C still has its capacities
+    expect(parseBattery(JSON.stringify({
+      Temperature: 0
+    , CurrentCapacity: 80
+    , DesignCapacity: 2942
+    , NominalChargeCapacity: 2769
+    }))).to.include({health: 'good', temp: '0.0'})
   })
 
   it('should tell the warning about the agent of go-ios', function() {
@@ -366,6 +391,14 @@ describe('zebrunner: ios-device network', function() {
       'Channel: 6 Bandwidth: 20Mhz Rssi: -71')
     expect(collect([line]).network().wifi).to.deep.equal({
       ssid: 'Cafe: 2 (guest)', channel: 6, bandwidth: 20, rssi: -71, snr: null
+    })
+  })
+
+  it('should tell no SSID when iOS hides it (iOS 26 and later)', function() {
+    var line = trace('wifid', '__WiFiLQAMgrLogStats(<redacted>:Stationary): InfraUptime:9.0secs ' +
+      'Channel: 48 Bandwidth: 40Mhz Rssi: -36')
+    expect(collect([line]).network().wifi).to.deep.equal({
+      ssid: null, channel: 48, bandwidth: 40, rssi: -36, snr: null
     })
   })
 

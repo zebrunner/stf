@@ -15,8 +15,16 @@ describe('wifiRows (Zebrunner)', () => {
       ])
   })
 
+  it('shows signal and channel without the SSID iOS hides', () => {
+    expect(wifiRows({...network, ssid: null, rssi: -36, snr: null, channel: 48, bandwidth: 40}))
+      .toEqual([
+        {label: 'Signal', value: '-36 dBm'}
+        , {label: 'Channel', value: '48 (40 MHz)'}
+      ])
+  })
+
   it('shows nothing without a Wi-Fi link, as on Android', () => {
-    expect(wifiRows({...network, ssid: null} as DeviceNetwork)).toEqual([])
+    expect(wifiRows({...network, ssid: null, rssi: null} as DeviceNetwork)).toEqual([])
     expect(wifiRows(network as DeviceNetwork)).toEqual([])
     expect(wifiRows(null)).toEqual([])
   })

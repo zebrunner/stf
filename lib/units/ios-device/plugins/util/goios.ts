@@ -463,17 +463,20 @@ export function parseDiskSpace(output: string): number | null {
 }
 
 export interface IosBattery {
+  // "unknown" without the capacities
   health: string
   status: string
   level: number
-  // degrees Celsius, as text
+  // degrees Celsius, as text; "unknown" when iOS does not tell it
   temp: string
   // volts
   voltage: number | null
 }
 
 // parseBattery <output>: the battery in the output of `ios batteryregistry` (the IORegistry of the
-// battery); the health is "good" down to 80% of the design capacity, where iOS asks for a service
+// battery); the health is "good" down to 80% of the design capacity, where iOS asks for a service.
+// iOS 27 has neither the temperature nor the capacities there (go-ios tells 0 for them): with no
+// design capacity a temperature of 0 is not known either, a real battery always has one
 export function parseBattery(output: string): IosBattery | null {
   var battery = lastJson(output)
   var level = count(battery?.CurrentCapacity)
@@ -491,11 +494,17 @@ export function parseBattery(output: string): IosBattery | null {
   else if (level >= 100) {
     status = 'full'
   }
+  var health = 'unknown'
+  if (design && nominal) {
+    health = nominal / design < 0.8 ? 'dead' : 'good'
+  }
   return {
-    health: design && nominal && nominal / design < 0.8 ? 'dead' : 'good'
+    health: health
   , status: status
   , level: level
-  , temp: temperature === null ? '' : (temperature / 100).toFixed(1)
+  , temp: temperature === null || (temperature === 0 && !design) ?
+      'unknown' :
+      (temperature / 100).toFixed(1)
   , voltage: voltage === null ? null : voltage / 1000
   }
 }
@@ -524,7 +533,8 @@ export function ostraceEntry(line: string): OstraceEntry | null {
 }
 
 export interface IosWifiLink {
-  ssid: string
+  // null when iOS hides it in the log (iOS 26 and later: "<redacted>")
+  ssid: string | null
   rssi: number
   snr: number | null
   channel: number
@@ -566,7 +576,7 @@ export class IosNetworkCollector {
       var link = WIFI_LINK.exec(entry.message)
       if (link) {
         this.wifi = {
-          ssid: link[1]!
+          ssid: link[1] === '<redacted>' ? null : link[1]!
         , channel: Number(link[2])
         , bandwidth: Number(link[3])
         , rssi: Number(link[4])
