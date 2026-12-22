@@ -346,6 +346,11 @@ A job that dies before writing its verdict is reported as failed rather than
 disappearing from the table, which is what `EXPECTED_TIERS` and
 `EXPECTED_ANDROID_FILE` in the `report` job are for.
 
+Fork (Zebrunner): a job that skipped its tests because the code passed them
+before (the tested tree, see [Fork CI](../ZEBRUNNER.md#ci)) still writes its
+verdict: `pass`, with the details `passed on this code before`; such an Android
+leg has no checks of its layers in the table.
+
 ## Flakes
 
 Every leg gates the run and the matrix is twenty legs wide, so per-leg flake

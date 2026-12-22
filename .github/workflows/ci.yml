@@ -45,6 +45,9 @@ env:
   NPM_INSTALL_FLAGS: --no-audit --no-fund --loglevel=http
   # Bump to invalidate the dependency cache without touching package.json.
   CACHE_EPOCH: v3
+  # Fork (Zebrunner): the details of the verdict of a job whose tests were skipped: the code passed them before
+  # (README.md#the-tested-trees of mcloud-conventions, ZEBRUNNER.md#ci)
+  TESTED_DETAILS: passed on this code before (the tested tree), not run again
 
 jobs:
   # Fork (Zebrunner): no value of a real farm in the files, the commits and the pull request
@@ -107,22 +110,56 @@ jobs:
 
   build:
     name: Build
+    # Fork (Zebrunner): the Android legs of the plan take its packages and bundle, see the step The jobs of the build
+    needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
     outputs:
       cache-key: ${{ steps.cachekey.outputs.key }}
     steps:
       - uses: actions/checkout@v7
 
+      # Fork (Zebrunner): the jobs that take the packages and the bundle of this job (the integration, the checks and
+      # the Android legs of the plan): it is skipped only when all of them passed on this code before
+      - name: The jobs of the build
+        id: jobs
+        env:
+          ANDROID: ${{ needs.plan.outputs.android }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: |
+          {
+            echo 'jobs<<EOF'
+            echo 'Build'
+            echo 'Lint, unit and component tests'
+            echo 'Integration + device-less E2E'
+            if [ "$ANDROID" = true ]; then
+              jq -r '.include[] | "Android \(.android) (API \(.api))"' <<< "$MATRIX"
+            fi
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
+
+      # Fork (Zebrunner): the code that passed the tests before is not tested again
+      # (README.md#the-tested-trees of mcloud-conventions)
+      - id: tested
+        uses: zebrunner/mcloud-conventions/.github/actions/tested-tree@v1
+        with:
+          jobs: ${{ steps.jobs.outputs.jobs }}
+
       - uses: actions/setup-node@v7
+        if: steps.tested.outputs.tested != 'true'
         with:
           node-version-file: '.nvmrc'
 
       - name: Configure a fast apt mirror
+        if: steps.tested.outputs.tested != 'true'
         uses: vegardit/fast-apt-mirror.sh@806c59276adfff2df420124ad5e4587f018c358a
         continue-on-error: true
 
       - name: Install system dependencies
+        if: steps.tested.outputs.tested != 'true'
         timeout-minutes: 12
         run: |
           bash .github/scripts/apt-install.sh \
@@ -132,12 +169,14 @@ jobs:
 
       # Fork (Zebrunner): the dependencies are the ones of the committed package-lock.json
       - name: Compute dependency cache key
+        if: steps.tested.outputs.tested != 'true'
         id: cachekey
         run: |
           flags="$(printf '%s' "$NPM_INSTALL_FLAGS" | sha256sum | cut -c1-12)"
           echo "key=stf-deps-${CACHE_EPOCH}-${{ runner.os }}-${flags}-${{ hashFiles('package.json', 'package-lock.json', '.nvmrc') }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore dependency cache
+        if: steps.tested.outputs.tested != 'true'
         id: deps
         uses: actions/cache@v6
         with:
@@ -147,25 +186,30 @@ jobs:
 
       # Fork (Zebrunner): npm ci installs the committed package-lock.json
       - name: Install npm dependencies
-        if: steps.deps.outputs.cache-hit != 'true'
+        if: steps.deps.outputs.cache-hit != 'true' && steps.tested.outputs.tested != 'true'
         run: npm ci $NPM_INSTALL_FLAGS
 
       - name: Compile lib
+        if: steps.tested.outputs.tested != 'true'
         run: node build.mts compile
 
       - name: Build front-end bundle
+        if: steps.tested.outputs.tested != 'true'
         run: node build.mts clean webpack
 
       - name: Smoke check the CLI
+        if: steps.tested.outputs.tested != 'true'
         run: ./bin/stf -V
 
       - name: Verify the bundle exists
+        if: steps.tested.outputs.tested != 'true'
         run: |
           test -f res/build/entry/app.entry.js
           test -f res/build/entry/authmock.entry.js
           du -sh res/build
 
       - name: Upload front-end bundle
+        if: steps.tested.outputs.tested != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: stf-bundle
@@ -175,9 +219,12 @@ jobs:
 
       - name: Record verdict
         if: always()
+        env:
+          TESTED: ${{ steps.tested.outputs.tested }}
         run: |
-          bash .github/scripts/verdict.sh build 'Build (npm + webpack)' \
-            '${{ job.status }}' "deps cache ${{ steps.deps.outputs.cache-hit == 'true' && 'hit' || 'miss' }}"
+          details="deps cache ${{ steps.deps.outputs.cache-hit == 'true' && 'hit' || 'miss' }}"
+          [ "$TESTED" != true ] || details="$TESTED_DETAILS"
+          bash .github/scripts/verdict.sh build 'Build (npm + webpack)' '${{ job.status }}' "$details"
 
       - name: Upload verdict
         if: always()
@@ -188,6 +235,14 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
 
+      - name: The record of the tested code
+        if: steps.tested.outputs.tested != 'true'
+        uses: zebrunner/mcloud-conventions/.github/actions/tested-tree@v1
+        with:
+          mode: record
+          jobs: Build
+          key: ${{ steps.tested.outputs.key }}
+
   # Fork (Zebrunner): lint, unit and component tests in one job (three before):
   # together they take less than the integration job, each step still runs
   # when another one failed and records its own verdict.
@@ -196,6 +251,9 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     # the node registry tests (test/units/zebrunner/nodes-rethinkdb.mts) need a RethinkDB
     services:
       rethinkdb:
@@ -205,11 +263,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Fork (Zebrunner): the code that passed the tests before is not tested again
+      # (README.md#the-tested-trees of mcloud-conventions)
+      - id: tested
+        uses: zebrunner/mcloud-conventions/.github/actions/tested-tree@v1
+        with:
+          jobs: Lint, unit and component tests
+
       - uses: actions/setup-node@v7
+        if: steps.tested.outputs.tested != 'true'
         with:
           node-version-file: '.nvmrc'
 
       - name: Restore dependency cache
+        if: steps.tested.outputs.tested != 'true'
         id: deps
         uses: actions/cache/restore@v6
         with:
@@ -219,6 +286,7 @@ jobs:
           fail-on-cache-miss: true
 
       - name: eslint + jsonlint + translations
+        if: steps.tested.outputs.tested != 'true'
         id: lint
         run: npm run lint
 
@@ -227,28 +295,28 @@ jobs:
       # valid, so only running the step finds it. bash -n finds it here instead.
       - name: 'Shell-parse every run: block'
         id: runblocks
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.tested.outputs.tested != 'true' }}
         run: node .github/scripts/check-run-blocks.mts
 
       - name: Wait for RethinkDB
         id: rethinkdb
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.tested.outputs.tested != 'true' }}
         run: bash .github/scripts/wait-for-port.sh 28015 60 rethinkdb
 
       - name: mocha unit specs
         id: unit
-        if: ${{ !cancelled() && steps.rethinkdb.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.rethinkdb.outcome == 'success' && steps.tested.outputs.tested != 'true' }}
         env:
           STF_TEST_RETHINKDB: tcp://127.0.0.1:28015
         run: npm run test:unit
 
       - name: vitest (res/app React specs)
         id: component
-        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' && steps.tested.outputs.tested != 'true' }}
         run: npm run test:component -- --reporter=default --reporter=junit --outputFile.junit=../../test-results/vitest/junit.xml
 
       - name: Summarise vitest results
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         id: vitest
         run: |
           if [ -f test-results/vitest/junit.xml ]; then
@@ -268,7 +336,7 @@ jobs:
           fi
 
       - name: Upload vitest results
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: vitest-results
@@ -286,19 +354,24 @@ jobs:
           COMPONENT: ${{ steps.component.outcome }}
           JOB: ${{ job.status }}
           VITEST: ${{ steps.vitest.outputs.summary }}
+          TESTED: ${{ steps.tested.outputs.tested }}
         run: |
           mkdir -p verdicts
           outcome() {
             if [ "$1" = skipped ] || [ -z "$1" ]; then echo "$JOB"; else echo "$1"; fi
           }
+          # the tested tree: the steps did not run, the code passed them before
+          details() {
+            if [ "$TESTED" = true ]; then echo "$TESTED_DETAILS"; else echo "$1"; fi
+          }
           VERDICT_OUT=verdicts/lint.json bash .github/scripts/verdict.sh lint \
             'Lint (eslint + jsonlint + translations + workflow shell)' \
             "$(outcome "$LINT")" \
-            'lib/, res/ and root JS + JSON, translation catalogs, and every workflow run: block'
+            "$(details 'lib/, res/ and root JS + JSON, translation catalogs, and every workflow run: block')"
           VERDICT_OUT=verdicts/unit.json bash .github/scripts/verdict.sh unit 'Unit tests (mocha)' \
-            "$(outcome "$UNIT")" 'lib/util, lib/wire and lib/db specs'
+            "$(outcome "$UNIT")" "$(details 'lib/util, lib/wire and lib/db specs')"
           VERDICT_OUT=verdicts/component.json bash .github/scripts/verdict.sh component \
-            'Component tests (vitest + React)' "$(outcome "$COMPONENT")" "$VITEST"
+            'Component tests (vitest + React)' "$(outcome "$COMPONENT")" "$(details "$VITEST")"
 
       - name: Upload verdicts
         if: always()
@@ -309,11 +382,22 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
 
+      - name: The record of the tested code
+        if: steps.tested.outputs.tested != 'true'
+        uses: zebrunner/mcloud-conventions/.github/actions/tested-tree@v1
+        with:
+          mode: record
+          jobs: Lint, unit and component tests
+          key: ${{ steps.tested.outputs.key }}
+
   integration:
     name: Integration + device-less E2E
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
     services:
       rethinkdb:
         image: rethinkdb:2.4.2
@@ -322,19 +406,30 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Fork (Zebrunner): the code that passed the tests before is not tested again
+      # (README.md#the-tested-trees of mcloud-conventions)
+      - id: tested
+        uses: zebrunner/mcloud-conventions/.github/actions/tested-tree@v1
+        with:
+          jobs: Integration + device-less E2E
+
       - uses: actions/setup-node@v7
+        if: steps.tested.outputs.tested != 'true'
         with:
           node-version-file: '.nvmrc'
 
       - name: Configure a fast apt mirror
+        if: steps.tested.outputs.tested != 'true'
         uses: vegardit/fast-apt-mirror.sh@806c59276adfff2df420124ad5e4587f018c358a
         continue-on-error: true
 
       - name: Install runtime dependencies
+        if: steps.tested.outputs.tested != 'true'
         timeout-minutes: 12
         run: bash .github/scripts/apt-install.sh graphicsmagick libzmq5
 
       - name: Restore dependency cache
+        if: steps.tested.outputs.tested != 'true'
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -343,15 +438,18 @@ jobs:
           fail-on-cache-miss: true
 
       - name: Download front-end bundle
+        if: steps.tested.outputs.tested != 'true'
         uses: actions/download-artifact@v8
         with:
           name: stf-bundle
           path: res/build
 
       - name: Compile lib
+        if: steps.tested.outputs.tested != 'true'
         run: node build.mts compile
 
       - name: Put adb on PATH
+        if: steps.tested.outputs.tested != 'true'
         run: |
           if [ -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools" ]; then
             echo "${ANDROID_HOME:-/usr/local/lib/android/sdk}/platform-tools" >> "$GITHUB_PATH"
@@ -360,18 +458,22 @@ jobs:
           fi
 
       - name: Wait for RethinkDB
+        if: steps.tested.outputs.tested != 'true'
         run: bash .github/scripts/wait-for-port.sh 28015 60 rethinkdb
 
       - name: stf doctor
+        if: steps.tested.outputs.tested != 'true'
         run: node lib/cli/index.js doctor || true
 
       - name: Start stf local
+        if: steps.tested.outputs.tested != 'true'
         id: start
         env:
           STF_LOG_DIR: stf-logs
         run: bash .github/scripts/start-stf.sh
 
       - name: Create fake devices and read them back through STF's db layer
+        if: steps.tested.outputs.tested != 'true'
         id: fakedevice
         run: |
           node lib/cli/index.js generate-fake-device 'Nexus 5' -n 2
@@ -383,6 +485,7 @@ jobs:
       # reports it as a bare "Installation process exited with code: 100".
       # Both halves are pure network, so retry rather than red the run.
       - name: Install Playwright
+        if: steps.tested.outputs.tested != 'true'
         timeout-minutes: 15
         run: |
           cd test/playwright
@@ -391,9 +494,11 @@ jobs:
           bash ../../.github/scripts/retry.sh 3 npx playwright install --with-deps chromium
 
       - name: Type-check the Playwright suite
+        if: steps.tested.outputs.tested != 'true'
         run: npx tsc -p test/playwright/tsconfig.json
 
       - name: Playwright web UI suite (no device)
+        if: steps.tested.outputs.tested != 'true'
         id: e2e
         env:
           STF_URL: http://127.0.0.1:7100
@@ -402,7 +507,7 @@ jobs:
           npx playwright test ui.spec.ts
 
       - name: Start SeaweedFS for the s3 storage backend
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         run: |
           docker run -d --name seaweedfs -p 8333:8333 \
             chrislusf/seaweedfs:4.47 server -s3
@@ -410,20 +515,20 @@ jobs:
 
       - name: Round-trip an apk through both storage backends
         id: storage
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         env:
           STF_LOG_DIR: stf-logs
         run: bash .github/scripts/storage-leg.sh
 
       - name: Derive checks from the Playwright report
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         id: checks
         run: |
           node .github/scripts/playwright-checks.mts \
             test-results/playwright/report.json playwright-checks.json
 
       - name: Collect logs
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         run: |
           mkdir -p stf-logs
           node .github/scripts/stf-devices.mts list > stf-logs/stf-devices.json \
@@ -433,7 +538,7 @@ jobs:
           fi
 
       - name: Upload logs and Playwright report
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: integration-logs
@@ -452,8 +557,10 @@ jobs:
           E2E: ${{ steps.e2e.outcome }}
           STORAGE: ${{ steps.storage.outcome }}
           VERDICT_EXTRA: ${{ steps.checks.outputs.extra }}
+          TESTED: ${{ steps.tested.outputs.tested }}
         run: |
           DETAILS="stf local $STF_UP, fake devices $FAKE, web UI suite $E2E, storage $STORAGE"
+          [ "$TESTED" != true ] || DETAILS="$TESTED_DETAILS"
           bash .github/scripts/verdict.sh integration \
             'Integration + device-less E2E (stf local + RethinkDB + Playwright + SeaweedFS)' \
             '${{ job.status }}' "$DETAILS"
@@ -467,6 +574,14 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
 
+      - name: The record of the tested code
+        if: steps.tested.outputs.tested != 'true'
+        uses: zebrunner/mcloud-conventions/.github/actions/tested-tree@v1
+        with:
+          mode: record
+          jobs: Integration + device-less E2E
+          key: ${{ steps.tested.outputs.key }}
+
   android:
     name: Android ${{ matrix.android }} (API ${{ matrix.api }})
     needs: [plan, build]
@@ -477,6 +592,9 @@ jobs:
     # healthy leg spends under three minutes in the emulator step and never
     # retries, so this ceiling is only ever paid by a leg that already failed.
     timeout-minutes: 115
+    permissions:
+      contents: read
+      actions: read
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -490,15 +608,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Fork (Zebrunner): the code that passed the tests before is not tested again
+      # (README.md#the-tested-trees of mcloud-conventions)
+      - id: tested
+        uses: zebrunner/mcloud-conventions/.github/actions/tested-tree@v1
+        with:
+          jobs: Android ${{ matrix.android }} (API ${{ matrix.api }})
+
       # Fork (Zebrunner): only on a runner without the room, see the script
       - name: Free disk space
+        if: steps.tested.outputs.tested != 'true'
         run: bash .github/scripts/free-disk.sh 30 docker-prune
 
       - uses: actions/setup-node@v7
+        if: steps.tested.outputs.tested != 'true'
         with:
           node-version-file: '.nvmrc'
 
       - name: Enable KVM
+        if: steps.tested.outputs.tested != 'true'
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -516,14 +644,17 @@ jobs:
           test -w /dev/kvm
 
       - name: Configure a fast apt mirror
+        if: steps.tested.outputs.tested != 'true'
         uses: vegardit/fast-apt-mirror.sh@806c59276adfff2df420124ad5e4587f018c358a
         continue-on-error: true
 
       - name: Install runtime dependencies
+        if: steps.tested.outputs.tested != 'true'
         timeout-minutes: 12
         run: bash .github/scripts/apt-install.sh graphicsmagick libzmq5
 
       - name: Restore dependency cache
+        if: steps.tested.outputs.tested != 'true'
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -532,12 +663,14 @@ jobs:
           fail-on-cache-miss: true
 
       - name: Download front-end bundle
+        if: steps.tested.outputs.tested != 'true'
         uses: actions/download-artifact@v8
         with:
           name: stf-bundle
           path: res/build
 
       - name: Compile lib
+        if: steps.tested.outputs.tested != 'true'
         run: node build.mts compile
 
       # `playwright install --with-deps` shells out to apt for the browser
@@ -545,6 +678,7 @@ jobs:
       # reports it as a bare "Installation process exited with code: 100".
       # Both halves are pure network, so retry rather than red the run.
       - name: Install Playwright
+        if: steps.tested.outputs.tested != 'true'
         timeout-minutes: 15
         run: |
           cd test/playwright
@@ -553,9 +687,11 @@ jobs:
           bash ../../.github/scripts/retry.sh 3 npx playwright install --with-deps chromium
 
       - name: Type-check the Playwright suite
+        if: steps.tested.outputs.tested != 'true'
         run: npx tsc -p test/playwright/tsconfig.json
 
       - name: Wait for RethinkDB
+        if: steps.tested.outputs.tested != 'true'
         run: bash .github/scripts/wait-for-port.sh 28015 60 rethinkdb
 
       # The image ships cmdline-tools 12.0, which cannot parse a dotted API level
@@ -566,19 +702,20 @@ jobs:
       # integer legs skip the download entirely. API 36 resolves to
       # target=android-36 under both the shipped and the updated revision.
       - name: Cache the Android cmdline-tools
-        if: contains(matrix.api, '.')
+        if: contains(matrix.api, '.') && steps.tested.outputs.tested != 'true'
         uses: actions/cache@v6
         with:
           path: ~/.cache/android-cmdline-tools
           key: cmdline-tools-16111833-${{ runner.os }}-${{ runner.arch }}
 
       - name: Update the Android cmdline-tools
-        if: contains(matrix.api, '.')
+        if: contains(matrix.api, '.') && steps.tested.outputs.tested != 'true'
         run: bash .github/scripts/update-cmdline-tools.sh
 
       # Fresh Android releases are not always published as an x86_64 image yet,
       # so probe instead of hardcoding a matrix that rots.
       - name: Probe for the system image
+        if: steps.tested.outputs.tested != 'true'
         id: probe
         run: |
           IMAGE="system-images;android-${{ matrix.api }};${{ matrix.target }};${{ matrix.arch }}"
@@ -611,12 +748,12 @@ jobs:
           fi
 
       - name: Record a skip when the image is unpublished
-        if: steps.probe.outputs.available != 'true'
+        if: steps.probe.outputs.available != 'true' && steps.tested.outputs.tested != 'true'
         run: echo '{"image":"skip"}' > checks.json
 
       - name: Boot the emulator and run STF against it
         id: emulator
-        if: steps.probe.outputs.available == 'true'
+        if: steps.probe.outputs.available == 'true' && steps.tested.outputs.tested != 'true'
         continue-on-error: true
         # Cap the step, not just the job: a leg whose image will not boot can
         # otherwise sit here until the job timeout and never reach the verdict
@@ -649,7 +786,7 @@ jobs:
           script: bash .github/scripts/with-emulator-cleanup.sh .github/scripts/android-leg.sh
 
       - name: Derive the verdict
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         id: leg
         env:
           CHECKS_FILE: checks.json
@@ -675,7 +812,7 @@ jobs:
       # apt-install and Playwright retries are the fix instead.
       - name: Keep the first attempt before retrying
         id: keep
-        if: steps.leg.outputs.status == 'fail'
+        if: steps.leg.outputs.status == 'fail' && steps.tested.outputs.tested != 'true'
         # Through the environment, not interpolated into the shell string: the
         # details come from a failing leg and end up inside double quotes.
         env:
@@ -701,7 +838,7 @@ jobs:
 
       - name: Retry the leg once
         id: emulator_retry
-        if: steps.keep.outcome == 'success'
+        if: steps.keep.outcome == 'success' && steps.tested.outputs.tested != 'true'
         continue-on-error: true
         timeout-minutes: 50
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -727,7 +864,7 @@ jobs:
           script: bash .github/scripts/with-emulator-cleanup.sh .github/scripts/android-leg.sh
 
       - name: Derive the verdict again
-        if: always() && steps.emulator_retry.outcome != 'skipped'
+        if: always() && steps.emulator_retry.outcome != 'skipped' && steps.tested.outputs.tested != 'true'
         id: leg2
         env:
           CHECKS_FILE: checks.json
@@ -740,7 +877,7 @@ jobs:
         run: node .github/scripts/android-verdict.mts
 
       - name: Upload logs
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: android-logs-api-${{ matrix.api }}-${{ matrix.target }}
@@ -756,16 +893,23 @@ jobs:
 
       # The retried verdict wins when there is one. GitHub's `||` falls through
       # on an empty string, so a leg that never retried reads its first verdict.
+      # Fork (Zebrunner): a leg of the tested tree passed on this code before: a pass with the leg (the matrix) and
+      # without the checks of its layers
       - name: Record verdict
         if: always()
         env:
           VERDICT_GROUP: android
-          VERDICT_EXTRA: ${{ steps.leg2.outputs.extra || steps.leg.outputs.extra }}
+          VERDICT_EXTRA: ${{ steps.tested.outputs.tested == 'true' && toJSON(matrix) || steps.leg2.outputs.extra || steps.leg.outputs.extra }}
+          TESTED: ${{ steps.tested.outputs.tested }}
+          LEG_STATUS: ${{ steps.leg2.outputs.status || steps.leg.outputs.status }}
+          LEG_DETAILS: ${{ steps.leg2.outputs.details || steps.leg.outputs.details }}
         run: |
+          if [ "$TESTED" = true ]; then
+            LEG_STATUS=pass
+            LEG_DETAILS="$TESTED_DETAILS"
+          fi
           bash .github/scripts/verdict.sh 'android-${{ matrix.api }}' \
-            'Android ${{ matrix.android }} (API ${{ matrix.api }})' \
-            '${{ steps.leg2.outputs.status || steps.leg.outputs.status }}' \
-            '${{ steps.leg2.outputs.details || steps.leg.outputs.details }}'
+            'Android ${{ matrix.android }} (API ${{ matrix.api }})' "$LEG_STATUS" "$LEG_DETAILS"
 
       - name: Upload verdict
         if: always()
@@ -776,10 +920,21 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
 
+      - name: The record of the tested code
+        if: steps.tested.outputs.tested != 'true' && (steps.leg2.outputs.status || steps.leg.outputs.status) == 'pass'
+        uses: zebrunner/mcloud-conventions/.github/actions/tested-tree@v1
+        with:
+          mode: record
+          jobs: Android ${{ matrix.android }} (API ${{ matrix.api }})
+          key: ${{ steps.tested.outputs.key }}
+
   compose:
     name: Compose
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
     env:
       COMPOSE_FILE: docker-compose.yaml:test/compose/docker-compose.yaml
       COMPOSE_PROJECT_NAME: stf-compose-ci
@@ -791,17 +946,28 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Fork (Zebrunner): the code that passed the tests before is not tested again
+      # (README.md#the-tested-trees of mcloud-conventions)
+      - id: tested
+        uses: zebrunner/mcloud-conventions/.github/actions/tested-tree@v1
+        with:
+          jobs: Compose
+
       # Fork (Zebrunner): only on a runner without the room, see the script
       - name: Make room for the Docker image and AVD
+        if: steps.tested.outputs.tested != 'true'
         run: bash .github/scripts/free-disk.sh 30
 
       - uses: actions/setup-node@v7
+        if: steps.tested.outputs.tested != 'true'
         with:
           node-version-file: .nvmrc
 
       - uses: docker/setup-buildx-action@v4
+        if: steps.tested.outputs.tested != 'true'
 
       - name: Build the STF image from this checkout
+        if: steps.tested.outputs.tested != 'true'
         id: image
         uses: docker/build-push-action@v7
         with:
@@ -813,6 +979,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=compose-amd64
 
       - name: Install the ADB relay and Playwright
+        if: steps.tested.outputs.tested != 'true'
         timeout-minutes: 15
         run: |
           bash .github/scripts/apt-install.sh socat
@@ -822,6 +989,7 @@ jobs:
           bash ../../.github/scripts/retry.sh 3 npx playwright install --with-deps chromium
 
       - name: Validate and pull the Compose services
+        if: steps.tested.outputs.tested != 'true'
         run: |
           export STF_ADB_KEYS="$HOME/.android"
           mkdir -p test-results/compose
@@ -829,11 +997,13 @@ jobs:
           docker compose pull rethinkdb adb proxy
 
       - name: Enable KVM
+        if: steps.tested.outputs.tested != 'true'
         run: |
           sudo chmod 666 /dev/kvm
           test -w /dev/kvm
 
       - name: Boot an AVD and test the Compose stack
+        if: steps.tested.outputs.tested != 'true'
         id: emulator
         timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
@@ -853,7 +1023,7 @@ jobs:
           script: bash .github/scripts/with-emulator-cleanup.sh .github/scripts/compose-leg.sh
 
       - name: Collect Compose diagnostics
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         run: |
           export STF_ADB_KEYS="$HOME/.android"
           mkdir -p test-results/compose
@@ -862,20 +1032,20 @@ jobs:
 
       - name: Tear down the Compose stack
         id: teardown
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         run: |
           export STF_ADB_KEYS="$HOME/.android"
           docker compose down --volumes --remove-orphans
 
       - name: Derive checks from the Playwright report
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         id: checks
         run: |
           node .github/scripts/playwright-checks.mts \
             test-results/playwright/report.json test-results/compose/playwright-checks.json
 
       - name: Upload logs and Playwright evidence
-        if: always()
+        if: always() && steps.tested.outputs.tested != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: compose-playwright-results
@@ -893,8 +1063,10 @@ jobs:
           TEARDOWN: ${{ steps.teardown.outcome }}
           TEST_COUNT: ${{ fromJSON(steps.checks.outputs.extra || '{}').playwright_total || 0 }}
           VERDICT_EXTRA: ${{ steps.checks.outputs.extra }}
+          TESTED: ${{ steps.tested.outputs.tested }}
         run: |
           DETAILS="${TEST_COUNT} Playwright tests, image $IMAGE, Compose/AVD $E2E, teardown $TEARDOWN"
+          [ "$TESTED" != true ] || DETAILS="$TESTED_DETAILS"
           bash .github/scripts/verdict.sh compose \
             'Docker Compose + AVD + Playwright (Android 16, API 36)' \
             '${{ job.status }}' "$DETAILS"
@@ -907,6 +1079,14 @@ jobs:
           path: verdict.json
           retention-days: 3
           if-no-files-found: warn
+
+      - name: The record of the tested code
+        if: steps.tested.outputs.tested != 'true'
+        uses: zebrunner/mcloud-conventions/.github/actions/tested-tree@v1
+        with:
+          mode: record
+          jobs: Compose
+          key: ${{ steps.tested.outputs.key }}
 
   # Fork (Zebrunner): the iOS simulator legs, see .github/workflows/zebrunner-ios.yml;
   # not on a push, on a pull request only with iOS changes or the label ci:ios
