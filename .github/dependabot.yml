@@ -1,14 +1,24 @@
 version: 2
+# Fork (Zebrunner): groups: all the version updates of an ecosystem in one pull request a week, so fewer CI
+# runs, merges and image publishes; the security updates stay one pull request each
 updates:
 - package-ecosystem: github-actions
   directory: "/"
   schedule:
     interval: weekly
+  groups:
+    actions:
+      patterns:
+      - "*"
 # Fork (Zebrunner): the digest of the base image of Dockerfile
 - package-ecosystem: docker
   directory: "/"
   schedule:
     interval: weekly
+  groups:
+    docker:
+      patterns:
+      - "*"
 - package-ecosystem: npm
   directory: "/"
   schedule:
@@ -44,17 +54,10 @@ updates:
   - dependency-name: cross-spawn
     update-types:
     - version-update:semver-major
-  # Fork (Zebrunner): one pull request a week for the minor and patch updates, one for each major
-  # update; the @mantine packages take a major update together
+  # Fork (Zebrunner): one pull request a week for all the updates, the major ones too (the @mantine
+  # packages take a major update together); an update that needs a change of the code is left out of
+  # it by an ignore above with its reason, until the change is done
   groups:
-    mantine:
-      patterns:
-      - "@mantine/*"
-      update-types:
-      - major
-    npm-minor-patch:
+    npm:
       patterns:
       - "*"
-      update-types:
-      - minor
-      - patch
