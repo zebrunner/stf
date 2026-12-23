@@ -1173,7 +1173,7 @@ jobs:
           fi
 
   # Fork (Zebrunner): the image of a merge into develop and of a release to public.ecr.aws once
-  # Report passed (the file VERSION, ZEBRUNNER.md#build). arm64 is built with QEMU.
+  # Report passed (the file VERSION, ZEBRUNNER.md#build). Every platform is built on a runner of its own.
   # Report does not wait for device legs on a push: they run in the nightly run.
   publish:
     name: Publish

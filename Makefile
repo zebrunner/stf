@@ -1,5 +1,6 @@
-# Project checks (ZEBRUNNER.md#development): `make check` runs the Lint and the Unit tests jobs of CI over the npm
-# scripts; node_modules is installed by `npm ci` first when it is missing or package-lock.json changed
+# Project checks (ZEBRUNNER.md#development): `make check` runs the lint and the unit tests of the job `Lint, unit and
+# component tests` of CI over the npm scripts; node_modules is installed by `npm ci` first when it is missing or
+# package-lock.json changed
 SHELL := /bin/bash
 
 # The image of the STF of MCloud (ZEBRUNNER.md#build): `make build VERSION=<tag>` in the local docker, `make push
@@ -7,8 +8,8 @@ SHELL := /bin/bash
 IMAGE_REPO ?= public.ecr.aws/zebrunner/stf
 VERSION ?= dev
 PLATFORMS ?= linux/amd64,linux/arm64
-# the publish job of CI (mcloud-conventions) pushes each platform by digest (PUSH_OUTPUT); no PUSH_CACHE:
-# the sources are the first layer of the build
+# the publish job of CI (mcloud-conventions) pushes each platform by digest (PUSH_OUTPUT); no PUSH_CACHE, so it
+# builds without the cache of GitHub Actions
 PUSH_OUTPUT ?= --tag $(IMAGE_REPO):$(VERSION) --push
 
 .DEFAULT_GOAL := help
@@ -20,10 +21,10 @@ help: ## this list
 check: ## lint and test, as CI runs them; every one runs, the failed ones fail the target
 	@status=0; for target in lint test; do $(MAKE) --no-print-directory $$target || status=1; done; exit $$status
 
-lint: node_modules/.package-lock.json ## the Lint job of CI: npm run lint, the shell of the run: blocks of the workflows
+lint: node_modules/.package-lock.json ## the lint of CI: npm run lint, the shell of the run: blocks of the workflows
 	@status=0; npm run lint || status=1; node .github/scripts/check-run-blocks.mts || status=1; exit $$status
 
-test: node_modules/.package-lock.json ## the Unit tests job of CI: npm run test:unit, mocha over the compiled lib/
+test: node_modules/.package-lock.json ## the unit tests of CI: npm run test:unit, mocha over the compiled lib/
 	npm run test:unit
 
 build: ## the docker image IMAGE_REPO:VERSION for the platform of this machine: make build VERSION=<tag>
