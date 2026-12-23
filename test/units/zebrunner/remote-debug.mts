@@ -15,6 +15,7 @@ import tls from 'node:tls'
 import adbkit from '@devicefarmer/adbkit'
 import type {ExtendedPublicKey} from '@devicefarmer/adbkit'
 import {expect} from 'chai'
+import sinon from 'sinon'
 
 import adbkeyutil from '../../../lib/util/adbkeyutil.js'
 import logger from '../../../lib/util/logger.js'
@@ -116,7 +117,10 @@ interface Harness {
 async function harness(
   adbPort: number
 , env: NodeJS.ProcessEnv
-, options: {auth?: (key: ExtendedPublicKey) => Promise<void>} = {}
+, options: {
+    auth?: (key: ExtendedPublicKey) => Promise<void>
+    parsePublicKey?: (key: string) => Promise<ExtendedPublicKey>
+  } = {}
 ): Promise<Harness> {
   var settings = zc.connectSettings(env)
   var client = adbkit.Adb.createClient({host: '127.0.0.1', port: adbPort})
@@ -136,7 +140,7 @@ async function harness(
   , bridge
   , knownKeys: () => h.knownKeys
   , auth
-  , parsePublicKey: (key) => adbkit.Adb.util.parsePublicKey(key)
+  , parsePublicKey: options.parsePublicKey || ((key) => adbkit.Adb.util.parsePublicKey(key))
   , addresses: () => h.addresses
   , onRefused: (address) => h.refused.push(address)
   , log: logger.createLogger('test:remote-debug')
@@ -403,6 +407,28 @@ describe('zebrunner: remote debug, the helpers', function() {
     expect(issuer.subject).to.equal('O=AdbKey-0\nCN=' +
       crypto.createHash('sha256').update(spki).digest('hex').toUpperCase())
   })
+
+  it('encodes a serial number in the only DER form OpenSSL takes', async function() {
+    // the serial of a leading zero byte was padded, OpenSSL refuses it ("illegal padding")
+    async function withSerial(serial: string) {
+      var bytes = Buffer.from(serial, 'hex')
+      var randomBytes = sinon.stub(crypto, 'randomBytes').returns(bytes as never)
+      try {
+        return await zc.serverIdentity()
+      }
+      finally {
+        randomBytes.restore()
+      }
+    }
+    var serials = ['0012' + '34'.repeat(14), '80' + '11'.repeat(15), '0000' + '7f'.repeat(14)]
+    for (var serial of serials) {
+      var identity = await withSerial(serial)
+      var options = {key: identity.key, cert: identity.cert}
+      expect(tls.createSecureContext.bind(tls, options)).to.not.throw()
+      expect(new crypto.X509Certificate(identity.cert).serialNumber.toLowerCase())
+        .to.equal(serial.replace(/^(00)+/, ''))
+    }
+  })
 })
 
 describe('zebrunner: remote debug, the server', function() {
@@ -549,6 +575,39 @@ describe('zebrunner: remote debug, the server', function() {
     var result = await adbOverTls(h.port, keys[1]!)
     expect(result).to.have.property('error')
     expect(h.connections).to.equal(0)
+  })
+
+  it('closes a connection whose TLS setup fails, and serves the next one', async function() {
+    var h = await start({})
+    h.addresses.push('127.0.0.1')
+    h.knownKeys.push(keys[0]!.adbKey)
+    var createSecureContext = tls.createSecureContext
+    var context = sinon.stub(tls, 'createSecureContext').callsFake(function(options) {
+      // the one of the server, which sets the highest version (the client of the test makes one too)
+      if (options && options.maxVersion) {
+        throw new Error('illegal padding')
+      }
+      return createSecureContext(options)
+    })
+    var failed = await adbOverTls(h.port, keys[0]!).finally(function() {
+      context.restore()
+    })
+    expect(failed).to.have.property('error')
+    expect(context.called).to.equal(true)
+    expect(h.connections).to.equal(0)
+    expect(await adbOverTls(h.port, keys[0]!)).to.have.property('command', zc.A_CNXN)
+  })
+
+  it('closes an unknown key the key parser throws on, and serves the next one', async function() {
+    var parse = sinon.stub().throws(new Error('not a key'))
+    var h = await start({}, {
+      auth: () => Promise.resolve()
+    , parsePublicKey: (key) => parse.callCount ? adbkit.Adb.util.parsePublicKey(key) : parse(key)
+    })
+    h.addresses.push('127.0.0.1')
+    expect(await adbOverTls(h.port, keys[1]!)).to.have.property('error')
+    expect(h.connections).to.equal(0)
+    expect(await adbOverTls(h.port, keys[1]!)).to.have.property('command', zc.A_CNXN)
   })
 
   it('keeps the plain protocol of adbkit with STF_CONNECT_TLS=false', async function() {
