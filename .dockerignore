@@ -12,3 +12,22 @@ temp/
 tmp/
 .eslintcache
 VERSION
+# Fork (Zebrunner): the files that neither the build (npm pack) nor the image takes, a change of a file of the build
+# context builds the image of develop again (README.md#the-skipped-builds of mcloud-conventions); BuildKit reads
+# .dockerignore and the Dockerfile anyway. The Dockerfiles remove doc, .github, .tx, *.md, *.yaml, LICENSE,
+# Dockerfile*, .nvmrc and .tool-versions from the app, .npmignore keeps the rest of them out of the package
+.dockerignore
+.editorconfig
+.github/
+.gitignore
+.nvmrc
+.tool-versions
+.tx/
+*.md
+*.yaml
+Dockerfile-*
+LICENSE
+doc/
+docker/
+eslint.config.mts
+test/
