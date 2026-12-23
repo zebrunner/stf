@@ -8,6 +8,8 @@ export type DeviceState =
   | 'using'
   | 'busy'
   | 'available'
+  // Fork (Zebrunner): available, but low on battery (lib/util/zebrunner-battery.ts)
+  | 'lowBattery'
   | 'automation'
   | 'unhealthy'
 
@@ -112,6 +114,7 @@ export interface Device {
   likelyLeaveReason?: string
   display?: DeviceDisplay
   battery?: DeviceBattery
+  lowBattery?: boolean
   browser?: {selected: boolean, apps: DeviceBrowserApp[]}
   network?: DeviceNetwork
   phone?: {imei?: string, imsi?: string, phoneNumber?: string, iccid?: string, network?: string}

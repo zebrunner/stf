@@ -269,7 +269,7 @@ function ControlSession() {
   }, [deviceState, joined])
 
   useEffect(() => {
-    if (lost && (deviceState === 'available' || deviceState === 'using')) {
+    if (lost && (deviceState === 'available' || deviceState === 'lowBattery' || deviceState === 'using')) {
       // Fork (Zebrunner): the user released it (Stop Using): back to the list, never joined again
       if (loadedSerial && releasedHere(loadedSerial)) {
         leaveToDeviceList()

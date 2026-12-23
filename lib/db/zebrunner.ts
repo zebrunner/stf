@@ -50,6 +50,8 @@ export interface ZebrunnerDbApi extends NodesDbApi {
   loadSession(id: string): Promise<SessionDocument | null>
   deleteSession(id: string): Promise<r.WriteResult>
   setDeviceStatusOverride(serial: string, status: number): Promise<r.WriteResult>
+  // the low battery of the device (lib/util/zebrunner-battery.ts), written only when it changes
+  setDeviceLowBattery(serial: string, lowBattery: boolean): Promise<r.WriteResult>
   markDeviceAsUsing(serial: string): Promise<r.WriteResult>
   unmarkDeviceAsUsing(serial: string): Promise<r.WriteResult>
   setDeviceIosBattery(message: BatteryIosEventFields): Promise<r.WriteResult>
@@ -105,6 +107,12 @@ export default function extendDbApi(dbapi: DbApi, db: Db) {
       status: status
     , statusChangedAt: r.now()
     }))
+  }
+
+  dbapi.setDeviceLowBattery = function(serial, lowBattery) {
+    return db.run(r.table('devices').getAll(serial)
+      .filter(r.row('lowBattery').default(false).ne(lowBattery))
+      .update({lowBattery: lowBattery}))
   }
 
   dbapi.markDeviceAsUsing = function(serial) {

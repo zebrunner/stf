@@ -65,4 +65,13 @@ describe('enhanceDevice (Zebrunner)', () => {
     expect(enhanceDevice(device({using: true, owner, usage: 'automation'})).state).toBe('automation')
     expect(enhanceDevice(device({using: true, owner})).state).toBe('using')
   })
+
+  it('shows a free device low on battery, still usable', () => {
+    const low = enhanceDevice(device({lowBattery: true}))
+    expect(low.state).toBe('lowBattery')
+    expect(low.usable).toBe(true)
+    expect(low.enhancedStatePassive).toBe('Low Battery')
+    const owner = {email: 'owner@example.com'}
+    expect(enhanceDevice(device({lowBattery: true, using: true, owner})).state).toBe('using')
+  })
 })

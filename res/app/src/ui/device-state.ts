@@ -5,6 +5,7 @@ export const stateColors: Record<DeviceState, string> = {
   , automation: 'cyan'
   , busy: 'orange'
   , available: 'green'
+  , lowBattery: 'orange'
   , ready: 'teal'
   , present: 'gray'
   , preparing: 'yellow'

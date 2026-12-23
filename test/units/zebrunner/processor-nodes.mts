@@ -81,6 +81,7 @@ describe('zebrunner: processor and the nodes', function() {
     , owners: Array<[string, string]>
     , ready: Array<[string, string]>
     , ports: Array<[string, unknown]>
+    , lowBatteries: Array<[string, boolean]>
     , appSide: ReturnType<typeof zmq.socket>
     , devSide: ReturnType<typeof zmq.socket>
     , toApp: Array<Buffer[]>
@@ -106,6 +107,13 @@ describe('zebrunner: processor and the nodes', function() {
     }
   , setDeviceUsage: function() {
       return Promise.resolve({})
+    }
+  , setDeviceBattery: function() {
+      return Promise.resolve({})
+    }
+  , setDeviceLowBattery: function(serial: string, lowBattery: boolean) {
+      lowBatteries.push([serial, lowBattery])
+      return Promise.resolve({replaced: 1})
     }
   , lookupUserByAdbFingerprint: function(fingerprint: string) {
       return Promise.resolve(fingerprint === 'key-of-mallory' ? MALLORY : null)
@@ -235,6 +243,7 @@ describe('zebrunner: processor and the nodes', function() {
     owners = []
     ready = []
     ports = []
+    lowBatteries = []
     toApp = []
     toDevices = []
   })
@@ -358,5 +367,31 @@ describe('zebrunner: processor and the nodes', function() {
       var envelope = wire.Envelope.decode(frames[1]!)
       return wire.DeviceStatusMessage.decode(envelope.message).status
     })).to.eql([wire.DeviceStatus.ONLINE])
+  })
+
+  it('should tell the UI when a device of its node gets low on battery', async function() {
+    var battery = function(level: number) {
+      return new wire.BatteryEvent('victim', 'discharging', 'good', 'usb', level, 100, 30, 4.1)
+    }
+    fromNode(signer('node-1'), 'channel-victim', battery(10))
+    // between the threshold and the release level: kept as it is, nothing written
+    fromNode(signer('node-1'), 'channel-victim', battery(20))
+    await until(function() {
+      return toApp.length >= 3
+    })
+    await delay(100)
+    expect(lowBatteries).to.eql([['victim', true]])
+    var messages = toApp
+      .map(function(frames) {
+        return wire.Envelope.decode(frames[1]!)
+      })
+      .filter(function(envelope) {
+        return envelope.type === wire.MessageType.DeviceLowBatteryMessage
+      })
+      .map(function(envelope) {
+        var message = wire.DeviceLowBatteryMessage.decode(envelope.message)
+        return [message.serial, message.lowBattery]
+      })
+    expect(messages).to.eql([['victim', true]])
   })
 })

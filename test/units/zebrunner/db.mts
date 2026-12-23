@@ -60,6 +60,11 @@ describe('zebrunner: dbapi', function() {
     expect(writes[0]).to.not.have.property('statusTimeStamp')
   })
 
+  it('should write the low battery of a device', async function() {
+    await dbapi.setDeviceLowBattery('serial', true)
+    expect(writes[0]).to.eql({lowBattery: true})
+  })
+
   it('should mark and unmark a device as being used', async function() {
     await dbapi.markDeviceAsUsing('serial')
     await dbapi.unmarkDeviceAsUsing('serial')
