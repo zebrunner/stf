@@ -3,10 +3,13 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 
 const handlers = new Map<string, Set<(...args: any[]) => void>>()
 const requests: string[] = []
+let allDevices: Array<Record<string, unknown>> = []
+// set to hold the answers of the API until it resolves
+let hold: Promise<void> | null = null
 
 function respond(url: string) {
   if (url === '/api/v1/devices') {
-    return {devices: [{serial: 'a'}, {serial: 'b'}]}
+    return {devices: allDevices}
   }
   if (url === '/api/v1/user/devices') {
     return {devices: []}
@@ -31,6 +34,9 @@ vi.mock('../api', () => ({
   api: {
     get: async(url: string) => {
       requests.push(url)
+      if (hold) {
+        await hold
+      }
       return respond(url)
     }
   }
@@ -56,6 +62,8 @@ describe('shared device trackers', () => {
   beforeEach(() => {
     vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame']})
     requests.length = 0
+    allDevices = [{serial: 'a'}, {serial: 'b'}]
+    hold = null
   })
 
   afterEach(async() => {
@@ -123,5 +131,25 @@ describe('shared device trackers', () => {
     expect(requests).toEqual([])
     expect(single.result.current.device?.serial).toBe('a')
     single.unmount()
+  })
+
+  it('applies a change that comes while the devices load after the loaded devices', async() => {
+    // the answer was read before the device was released, the release comes before the answer
+    allDevices = [{serial: 'a', using: true, owner: {email: 'user@example.com', name: 'user'}}, {serial: 'b'}]
+    let release = () => undefined as void
+    hold = new Promise((resolve) => {
+      release = resolve
+    })
+    const list = renderHook(() => useDevices())
+    await advance(50)
+
+    act(() => fire('device.change', {important: true, data: {serial: 'a', using: false, owner: null}}))
+    release()
+    await advance(50)
+
+    const device = list.result.current.devices.find((candidate) => candidate.serial === 'a')
+    expect(device?.using).toBe(false)
+    expect(device?.owner).toBeNull()
+    list.unmount()
   })
 })
