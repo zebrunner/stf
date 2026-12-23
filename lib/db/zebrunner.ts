@@ -7,6 +7,8 @@
 import r from 'rethinkdb'
 import Promise from 'bluebird'
 
+import wire from '../wire/index.js'
+
 import type {DeviceDocument, DeviceGroup, GroupDocument} from '../types/stf.js'
 import type {
   BatteryIosEventFields
@@ -49,7 +51,13 @@ export interface ZebrunnerDbApi extends NodesDbApi {
   saveSession(session: SessionDocument): Promise<void>
   loadSession(id: string): Promise<SessionDocument | null>
   deleteSession(id: string): Promise<r.WriteResult>
-  setDeviceStatusOverride(serial: string, status: number): Promise<r.WriteResult>
+  setDeviceStatusOverride(
+    serial: string
+  , status: number
+  , reason?: string | null
+  ): Promise<r.WriteResult>
+  // the status of the reason back to online, for a device whose unit answered
+  recoverDeviceStatus(serial: string, status: number, reason: string): Promise<r.WriteResult>
   markDeviceAsUsing(serial: string): Promise<r.WriteResult>
   unmarkDeviceAsUsing(serial: string): Promise<r.WriteResult>
   setDeviceIosBattery(message: BatteryIosEventFields): Promise<r.WriteResult>
@@ -100,11 +108,23 @@ export default function extendDbApi(dbapi: DbApi, db: Db) {
 
   // Administrative status change from the REST API. Unlike saveDeviceStatus it does not compare
   // timestamps, which come from the device units' monotonic clock and can't be produced here.
-  dbapi.setDeviceStatusOverride = function(serial, status) {
+  // The reason is one of lib/util/zebrunner-device-status.ts when STF sets the status itself.
+  dbapi.setDeviceStatusOverride = function(serial, status, reason) {
     return db.run(r.table('devices').get<DeviceDocument>(serial).update({
       status: status
+    , statusReason: reason || null
     , statusChangedAt: r.now()
     }))
+  }
+
+  // Only a device that still has the status of this reason: not one an admin or a node marked since
+  dbapi.recoverDeviceStatus = function(serial, status, reason) {
+    return db.run(r.table('devices').getAll(serial).filter({status: status, statusReason: reason})
+      .update({
+        status: wire.DeviceStatus.ONLINE
+      , statusReason: null
+      , statusChangedAt: r.now()
+      }))
   }
 
   dbapi.markDeviceAsUsing = function(serial) {
@@ -262,6 +282,7 @@ export default function extendDbApi(dbapi: DbApi, db: Db) {
     , owner: null
     , status: message.status
     , statusChangedAt: r.now()
+    , statusReason: null
       // Reset on each (re)initialization so DeviceStatusMessages from the new ios-device process are
       // not discarded as stale
     , statusTimeStamp: 0
