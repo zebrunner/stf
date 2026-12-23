@@ -179,9 +179,9 @@ export function iosChanged(files: string[]): string[] {
 export const IOS_LABEL = 'ci:ios'
 
 // devicePlan <env>: whether the Android and iOS legs run. A push runs none of them (the nightly
-// run has them), a pull request the iOS legs only when it changes a file of ios.paths or has the
-// label ci:ios. CHANGED_FILES: the files of the pull request, one a line; without it the iOS legs
-// run.
+// run has them), a pull request (and a merge group, like its pull request) the iOS legs only when
+// it changes a file of ios.paths or has the label ci:ios. CHANGED_FILES: the files of the pull
+// request (of the merge group on its base), one a line; without it the iOS legs run.
 export function devicePlan(env: NodeJS.ProcessEnv) {
   var event = env.GITHUB_EVENT_NAME || ''
   if (event === 'push') {
@@ -189,7 +189,8 @@ export function devicePlan(env: NodeJS.ProcessEnv) {
       'and with workflow_dispatch'
     return {android: false, ios: false, note: note, changed: [] as string[]}
   }
-  if (event !== 'pull_request' || env.IOS_LABEL === 'true') {
+  var change = event === 'merge_group' ? 'the merge group' : 'the pull request'
+  if ((event !== 'pull_request' && event !== 'merge_group') || env.IOS_LABEL === 'true') {
     return {android: true, ios: true, note: '', changed: [] as string[]}
   }
   var file = env.CHANGED_FILES || ''
@@ -202,7 +203,7 @@ export function devicePlan(env: NodeJS.ProcessEnv) {
   return {
     android: true
   , ios: changed.length > 0
-  , note: changed.length ? '' : 'the pull request changes no file of ios.paths of ' +
+  , note: changed.length ? '' : change + ' changes no file of ios.paths of ' +
       '.github/zebrunner-ci.json; the label ' + IOS_LABEL + ' runs them'
   , changed: changed
   }
