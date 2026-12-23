@@ -194,11 +194,11 @@ describe('zebrunner: dbapi', function() {
     }
     var message = state()
 
-    it('should make the device present and ready as an iOS device', async function() {
+    it('should make the device present, not ready before its unit is', async function() {
       await dbapi.initializeIosDeviceState('stf.example.com', message)
       var device = writes[0]
       expect(device.present).to.equal(true)
-      expect(device.ready).to.equal(true)
+      expect(device.ready).to.equal(false)
       expect(device.ios).to.equal(true)
       expect(device.owner).to.equal(null)
       expect(device.statusTimeStamp).to.equal(0)

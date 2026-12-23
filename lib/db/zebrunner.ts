@@ -265,7 +265,9 @@ export default function extendDbApi(dbapi: DbApi, db: Db) {
       // Reset on each (re)initialization so DeviceStatusMessages from the new ios-device process are
       // not discarded as stale
     , statusTimeStamp: 0
-    , ready: true
+      // Offered once the unit is ready (DeviceReadyMessage, seconds later): its group plugin takes
+      // a reservation already, which the owner: null of setDeviceReady would then lose
+    , ready: false
     , reverseForwards: []
     , remoteConnect: false
     , remoteConnectUrl: null
