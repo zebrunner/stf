@@ -1,14 +1,24 @@
 version: 2
+# Fork (Zebrunner): groups: all the version updates of an ecosystem in one pull request a week, so fewer CI
+# runs, merges and image publishes; the security updates stay one pull request each
 updates:
 - package-ecosystem: github-actions
   directory: "/"
   schedule:
     interval: weekly
+  groups:
+    actions:
+      patterns:
+      - "*"
 # Fork (Zebrunner): the digest of the base image of Dockerfile
 - package-ecosystem: docker
   directory: "/"
   schedule:
     interval: weekly
+  groups:
+    docker:
+      patterns:
+      - "*"
 - package-ecosystem: npm
   directory: "/"
   schedule:
@@ -28,33 +38,25 @@ updates:
   - dependency-name: "@types/node"
     update-types:
     - version-update:semver-major
-  # Fork (Zebrunner): typescript-eslint 8.73 has an optional peer @typescript/native of the nightlies of
-  # TypeScript 7.1 only, which the alias @typescript/native (TypeScript 7.0) does not satisfy: npm 10 of
-  # .nvmrc wants a nightly that changes every day and `npm ci` fails (#1249). Until it takes TypeScript 7.0
-  # (#1251); with the ignore drop the override of @typescript-eslint/typescript-estree in package.json
-  - dependency-name: typescript-eslint
-    versions:
-    - ">= 8.73.0"
-  - dependency-name: "@typescript-eslint/*"
-    versions:
-    - ">= 8.73.0"
   # Fork (Zebrunner): cross-spawn 8 is ESM only, and gm (overrides: cross-spawn ^7.0.5) calls
   # require('cross-spawn') as a function: with 8 it gets {spawn, spawnSync} and the image resize of
   # the storage fails (#1264). Until gm takes cross-spawn 8
   - dependency-name: cross-spawn
     update-types:
     - version-update:semver-major
-  # Fork (Zebrunner): one pull request a week for the minor and patch updates, one for each major
-  # update; the @mantine packages take a major update together
+  # Fork (Zebrunner): webpack 5.114 minifies with a JavaScript minifier of its own instead of Terser, which
+  # breaks the bundle: with 5.114.0 and 5.114.1 React renders nothing, the sign-in page stays blank
+  # (webpack/webpack#24314, the device-less E2E of #1293); 5.114.2 fixes that one but still changes the
+  # code it minifies (webpack/webpack#24384, webpack/webpack#24389, fixed after it). Until a later release
+  - dependency-name: webpack
+    versions:
+    - 5.114.0
+    - 5.114.1
+    - 5.114.2
+  # Fork (Zebrunner): one pull request a week for all the updates, the major ones too (the @mantine
+  # packages take a major update together); an update that needs a change of the code is left out of
+  # it by an ignore above with its reason, until the change is done
   groups:
-    mantine:
-      patterns:
-      - "@mantine/*"
-      update-types:
-      - major
-    npm-minor-patch:
+    npm:
       patterns:
       - "*"
-      update-types:
-      - minor
-      - patch

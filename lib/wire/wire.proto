@@ -101,6 +101,7 @@ enum MessageType {
   IosDeviceScreenMessage         = 129;
   DevicePortsMessage             = 130;
   ConnectRefusedMessage          = 131;
+  DeviceLowBatteryMessage        = 132;
   reserved 20, 83 to 85, 97, 100 to 112, 115, 117 to 119, 122 to 125;
   GroupUserChangeMessage     = 1200;
   DeviceGroupChangeMessage   = 1201;
@@ -909,6 +910,12 @@ message ConnectRefusedMessage {
   required string serial = 1;
   required string address = 2;
   optional string group = 3;
+}
+
+// The low battery of a device changed (the processor, lib/util/zebrunner-battery.ts), for the UI
+message DeviceLowBatteryMessage {
+  required string serial = 1;
+  required bool lowBattery = 2;
 }
 
 // The network of an iOS device from its system log (plugins/info of the ios-device unit): the

@@ -194,6 +194,10 @@ msgstr ""
 msgid "Automating"
 msgstr ""
 
+#: res/app/src/features/device-list/cells.tsx:27
+msgid "Automation does not take this device until it is charged"
+msgstr ""
+
 #: res/app/src/core/devices/enhance.ts:28
 msgid "Available"
 msgstr ""
@@ -1084,6 +1088,11 @@ msgstr ""
 
 #: res/app/src/features/control/ControlPage.tsx:61
 msgid "Logs"
+msgstr ""
+
+#: res/app/src/core/devices/enhance.ts:15
+#: res/app/src/core/devices/enhance.ts:30
+msgid "Low Battery"
 msgstr ""
 
 #: res/app/src/features/control/panes/advanced/MaintenanceCard.tsx:23

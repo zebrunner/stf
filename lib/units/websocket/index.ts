@@ -523,6 +523,16 @@ export default function(options: WebsocketOptions) {
           })
         })
       })
+      // Fork (Zebrunner): lib/util/zebrunner-battery.ts
+      .on(wire.DeviceLowBatteryMessage, function(channel, message) {
+        socket.emit('device.change', {
+          important: true
+        , data: {
+            serial: message.serial
+          , lowBattery: message.lowBattery
+          }
+        })
+      })
       // Fork (Zebrunner): the network of an iOS device
       .on(wire.IosNetworkEvent, function(channel, message) {
         socket.emit('device.change', {

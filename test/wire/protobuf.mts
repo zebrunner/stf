@@ -148,6 +148,7 @@ var pbjs5MessageType: Record<string, number> = {
 , IosDeviceScreenMessage: 129
 , DevicePortsMessage: 130
 , ConnectRefusedMessage: 131
+, DeviceLowBatteryMessage: 132
 }
 
 var pbjs5Encodings = [

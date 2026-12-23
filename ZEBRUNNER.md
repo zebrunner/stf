@@ -9,7 +9,7 @@ The image `public.ecr.aws/zebrunner/stf` runs the STF units of [mcloud](https://
 | Feature | Where |
 | --- | --- |
 | iOS/tvOS device unit: screen, touch, keys, install of `.ipa`, clipboard, Wi-Fi and Bluetooth through WebDriverAgent; device log, shell and files through go-ios, see [iOS devices](#ios-devices) | `lib/units/ios-device/`, `lib/cli/ios-device/` |
-| iOS messages of the wire protocol and the ports of an Android device worker (`DevicePortsMessage`), codes 98-131 (the retired ones are reserved), the refused remote debug connections (`ConnectRefusedMessage`) and the addresses of `ConnectStartMessage`; the node proof of a device registration in `DevicePortsMessage` and `InitializeIosDeviceState` | `lib/wire/wire.proto` (after the upstream messages) |
+| iOS messages of the wire protocol and the ports of an Android device worker (`DevicePortsMessage`), codes 98-132 (the retired ones are reserved), the refused remote debug connections (`ConnectRefusedMessage`) and the addresses of `ConnectStartMessage`; the node proof of a device registration in `DevicePortsMessage` and `InitializeIosDeviceState` | `lib/wire/wire.proto` (after the upstream messages) |
 | iOS device state in the database, the screen and connect ports of the Android devices | `lib/db/zebrunner.ts`, `lib/units/processor/` |
 | Sign-in through the Zebrunner IAM service | `lib/units/auth/zebrunner.ts`, `lib/cli/auth-zebrunner/`, `res/app/src/entries/auth-zebrunner.tsx` |
 | Device status, size, owner and type routes of the REST API | `lib/units/api/controllers/zebrunner.ts`, `lib/units/api/helpers/device-status.ts` |
@@ -43,7 +43,7 @@ The device page of an iOS device has the tabs of an Android one, served by `lib/
 | Screenshots | WDA | |
 | Taps, long press, double tap (screen) | the point of the UI in the points of WDA: the natural (portrait) size of the screen from WDA (`devicestate.ts`), turned for a landscape screen of either side and kept within the screen, the same way as the swipes and the gestures (`wda/gesture.ts` toDevice) | |
 | Gestures (screen) | the UI records the path of every finger with its timing (Alt with the mouse adds the mirrored finger of a pinch) and draws its trail over the screen; when the gesture ends it goes to the unit as `TouchPathIosMessage` and WDA replays it as W3C actions on at most 6 ticks of the path, since WDA spends ~0.25 s on every move (`wda/gesture.ts`, `res/app/src/features/control/screen/ios-gesture.ts`); a click stays a tap or a long press | iOS takes no live touches without a jailbreak, so the device gets the gesture once it ends; no gestures on tvOS |
-| Back and Recents (menu of the screen) | Back taps the back button of the navigation bar of the app in front (the first button of a navigation bar, on the left third of the screen), else the "◀ <app>" breadcrumb of the status bar (looked for in SpringBoard) to the app that opened this one, else does nothing; Recents swipes up from the bottom edge and holds at 78% of the height, or presses Home twice on an iPhone with the Home button (`wda/navigation.ts`); a button WDA has not is logged instead of stopping the unit | no Back in an app without a navigation bar (a swipe from the edge could do something else there); Recents on Apple TV is not supported, Back is Menu |
+| Back and Recents (menu of the screen) | Back taps the back button of the navigation bar of the app in front (the first button of a navigation bar, on the left third of the screen), else the breadcrumb of the status bar back to the app (a left triangle and the name of the app) (looked for in SpringBoard) to the app that opened this one, else does nothing; Recents swipes up from the bottom edge and holds at 78% of the height, or presses Home twice on an iPhone with the Home button (`wda/navigation.ts`); a button WDA has not is logged instead of stopping the unit | no Back in an app without a navigation bar (a swipe from the edge could do something else there); Recents on Apple TV is not supported, Back is Menu |
 | Speed of taps and gestures | a WDA session STF creates (no Appium test runs) gets `snapshotMaxDepth=1`, `waitForIdleTimeout=0`, `animationCoolOffTimeout=0`: WDA snapshots the app for every move of `/actions`, a tap takes 0.4 s instead of 1.4 s (`wda/fast-input.ts`); the automations that look for elements run with the defaults, which come back when the session ends | a session of Appium keeps its own settings (WDA resets them in every new session), so the screen of a running test keeps the slower taps |
 | Clipboard (Dashboard) | WDA reads and writes the pasteboard with its runner in front for a moment (iOS 16+ gives the pasteboard to the app in front only), then the app that was in front comes back; paste also types the text into the focused field, like Android (`clipboard.ts`, `wda/pasteboard.ts`) | about 2-3 seconds; WDA accepts the "Allow Paste" alert itself |
 | Apps (Dashboard) | Settings, its Wi-Fi page, General > iPhone Storage (Manage Apps) and Developer, opened through WDA (`radio.ts`, `wda/settings.ts`) | only Settings and the App Store on tvOS |
@@ -53,7 +53,7 @@ The device page of an iOS device has the tabs of an Android one, served by `lib/
 
 There is no port forwarding (iOS cannot run the reverse proxy of Android), no remote debug, ringer mode or bonded Bluetooth devices. go-ios reaches the device through usbmuxd (`USBMUXD_SOCKET_ADDRESS` of mcloud-device). The developer services of iOS 17+ (`ps`, `launch`, `kill`, `info display`, `devicestate`, ...) need a tunnel: the unit runs none, go-ios uses the userspace tunnel the connector container (mcloud-ios-connector) shares for iOS newer than 17.4.0 (`GO_IOS_AGENT_HOST=connector` of mcloud-device, the tunnel API on port 60105). iOS 17.0-17.4.0 has no shared tunnel, so these commands fail there, and a device with `WIRELESS=true` has no go-ios features at all.
 
-The type of the device (iPhone or Apple TV, by the `userInterfaceIdiom` or else the `model` of `/wda/device/info`, never by its name), its screen and its iOS version come from WebDriverAgent without a session when the unit starts (`devicestate.ts`, read again on the next join while WDA fails): the unit sends them to the processor (`IosDeviceScreenMessage`, `SdkIosVersion`), which stores them for the API, the grid and the UI. The platform of the device (`iOS` or `tvOS`) follows the type: the unit registers the device with it (`iOS` while WDA cannot tell the type) and the processor sets it again with every type it gets. The device units (`ios-device`, and `device` of Android) have no database: only the units of the server connect to RethinkDB, the device containers get no address of it.
+The type of the device (iPhone or Apple TV, by the `userInterfaceIdiom` or else the `model` of `/wda/device/info`, never by its name), its screen and its iOS version come from WebDriverAgent without a session when the unit starts (`devicestate.ts`, read again on the next join while WDA fails): the unit sends them to the processor (`IosDeviceScreenMessage`, `SdkIosVersion`), which stores them for the API, the grid and the UI. The platform of the device (`iOS` or `tvOS`) follows the type: the unit registers the device with it (`iOS` while WDA cannot tell the type) and the processor sets it again with every type it gets. The unit registers the device when it starts (`InitializeIosDeviceState`, present but not ready) and makes it ready a few seconds later (`DeviceReadyMessage`): the processor settles its owner then (`setDeviceReady`), so the device is offered to the users and the grid only from that moment, as an Android device after its introduction. The device units (`ios-device`, and `device` of Android) have no database: only the units of the server connect to RethinkDB, the device containers get no address of it.
 
 ## Image contents
 
@@ -70,39 +70,13 @@ go-ios, socat and curl, which the `ios-device` unit and the scripts of the devic
 ## Build
 
 ```bash
-make build VERSION=3.1.3   # public.ecr.aws/zebrunner/stf:3.1.3 in the local docker
-make push VERSION=3.1.3    # linux/amd64 and linux/arm64 built by docker buildx and pushed: docker login public.ecr.aws first
+make build VERSION=3.2   # public.ecr.aws/zebrunner/stf:3.2 in the local docker
+make push VERSION=3.2    # linux/amd64 and linux/arm64 built by docker buildx and pushed: docker login public.ecr.aws first
 ```
 
-`make build` builds the image for the platform of this machine, `make push` builds `linux/amd64` and `linux/arm64`
-(`PLATFORMS`) with `docker buildx` and pushes them as one multi-platform image, which mcloud-device builds on.
-`IMAGE_REPO` sets another repository, `VERSION` is the tag and the `org.opencontainers.image.version` label (`dev` by
-default, required by `push`). `make push` uses the buildx builder `mcloud` (docker-container driver), which it creates
-once; the other platform is built emulated by QEMU (`docker run --privileged --rm tonistiigi/binfmt --install all`),
-which takes long for the native modules: the `Publish` job of CI builds every platform on a runner of its own instead
-and pushes it by digest (`PUSH_OUTPUT` of `make push`), then joins them with `docker buildx imagetools create`.
-The base image `ubuntu:26.04` is pinned by the digest of its multi-platform index (Dependabot updates it), the Node.js
-tarballs by their sha256 of `SHASUMS256.txt` of nodejs.org: a new Node.js version changes `.nvmrc`, the URLs and the sums
-in `Dockerfile`. The image is built for `linux/amd64` and `linux/arm64` only, another platform stops the build.
-The layers of `Dockerfile` go from the least to the most often changed: the build packages and Node.js, `npm ci` of
-`package.json` and `package-lock.json` (stage `deps`, with a cache mount of the npm cache), the `node_modules` of the
-image (`prod-deps`, `npm prune --omit=dev`), then the sources and their build (`build`, `npm pack`). A change of the
-sources only rebuilds the last stage (15 s instead of 2-3 min on the build host) and changes a 9.5 MB layer of the image
-instead of 160 MB; CI keeps the layers in the buildx cache of GitHub Actions (`type=gha`: scope `compose-amd64` of the
-Compose job, `docker-arm64` of the `Docker` workflow).
+`make build` builds the image for the platform of this machine, `make push` builds `linux/amd64` and `linux/arm64` (`PLATFORMS`) with `docker buildx` and pushes them as one multi-platform image, which mcloud-device builds on. `IMAGE_REPO` sets another repository, `VERSION` is the tag and the `org.opencontainers.image.version` label (`dev` by default, required by `push`). `make push` uses the buildx builder `mcloud` (docker-container driver), which it creates once; the other platform is built emulated by QEMU (`docker run --privileged --rm tonistiigi/binfmt --install all`), which takes long for the native modules: the `Publish` job of CI builds every platform on a runner of its own instead and pushes it by digest (`PUSH_OUTPUT` of `make push`), then joins them with `docker buildx imagetools create`. The base image `ubuntu:26.04` is pinned by the digest of its multi-platform index (Dependabot updates it), the Node.js tarballs by their sha256 of `SHASUMS256.txt` of nodejs.org: a new Node.js version changes `.nvmrc`, the URLs and the sums in `Dockerfile`. The image is built for `linux/amd64` and `linux/arm64` only, another platform stops the build. The layers of `Dockerfile` go from the least to the most often changed: the build packages and Node.js, `npm ci` of `package.json` and `package-lock.json` (stage `deps`, with a cache mount of the npm cache), the `node_modules` of the image (`prod-deps`, `npm prune --omit=dev`), then the sources and their build (`build`, `npm pack`). A change of the sources only rebuilds the last stage (15 s instead of 2-3 min on the build host) and changes a 9.5 MB layer of the image instead of 160 MB; CI keeps the layers in the buildx cache of GitHub Actions (`type=gha`: scope `compose-amd64` of the Compose job, `docker-arm64` of the `Docker` workflow).
 
-The file `VERSION` is the release of the fork in work (bumped by hand after a release), the tag of the image; the `version` of `package.json` is the upstream release the fork is merged with (`CHANGELOG.md`), it is not the version of the fork. The `Publish` job of CI pushes the image of
-every merge into `develop` after `Report` passed (on a push without the device legs, see [CI](#ci)): `public.ecr.aws/zebrunner/stf:<VERSION>-develop-latest`, the only image of
-`develop` kept (its label `org.opencontainers.image.version` is `<VERSION>-develop-<sha>`, 7 characters of the commit), by the reusable workflow `docker-publish.yml` of
-[mcloud-conventions](https://github.com/zebrunner/mcloud-conventions) over `make push`.
-A release of the fork is the tag `<VERSION>` of a merge of `develop` into `main` (CONVENTIONS.md#versions of
-mcloud-conventions): after `Report` its `Publish` job pushes `public.ecr.aws/zebrunner/stf:<VERSION>` and its `Release`
-job (`release.yml` of mcloud-conventions) creates the GitHub release; the `v*` releases of upstream are not made here.
-The workflows of upstream publish nothing from the fork: `Docker` (`docker.yml`) only builds the images of the pull
-requests (the arm64 one: the Compose job of CI builds and tests the amd64 image), `Docker Debian`
-(`zebrunner-docker-debian.yml`) the Debian image of upstream (`Dockerfile-debian-x86_64`) when a pull request changes
-it, `package.json`, `package-lock.json` or `.dockerignore`, `Prepare release` and `Release` (the npm package
-`@devicefarmer/stf` and the Docker Hub image `devicefarmer/stf`) run in DeviceFarmer/stf only.
+The file `VERSION` is the release of the fork in work (bumped by hand after a release), the tag of the image; the `version` of `package.json` is the upstream release the fork is merged with (`CHANGELOG.md`), it is not the version of the fork. The `Publish` job of CI pushes the image of every merge into `develop` after `Report` passed (on a push without the device legs, see [CI](#ci)): `public.ecr.aws/zebrunner/stf:<VERSION>-develop-latest`, the only image of `develop` kept (its label `org.opencontainers.image.version` is `<VERSION>-develop-<sha>`, 7 characters of the commit), by the reusable workflow `docker-publish.yml` of [mcloud-conventions](https://github.com/zebrunner/mcloud-conventions) over `make push`. A release of the fork is the tag `<VERSION>` of a merge of `develop` into `main` (CONVENTIONS.md#versions of mcloud-conventions): after `Report` its `Publish` job pushes `public.ecr.aws/zebrunner/stf:<VERSION>` and its `Release` job (`release.yml` of mcloud-conventions) creates the GitHub release; the `v*` releases of upstream are not made here. The workflows of upstream publish nothing from the fork: `Docker` (`docker.yml`) only builds the images of the pull requests (the arm64 one: the Compose job of CI builds and tests the amd64 image), `Docker Debian` (`zebrunner-docker-debian.yml`) the Debian image of upstream (`Dockerfile-debian-x86_64`) when a pull request changes it, `package.json`, `package-lock.json` or `.dockerignore`, `Prepare release` and `Release` (the npm package `@devicefarmer/stf` and the Docker Hub image `devicefarmer/stf`) run in DeviceFarmer/stf only.
 
 Without docker (Node.js 22.18 or later):
 
@@ -111,8 +85,7 @@ npm ci
 node build.mts build
 ```
 
-`make help` lists the targets; `make check` runs the lint and the unit tests of CI before a build, see
-[Development](#development).
+`make help` lists the targets; `make check` runs the lint and the unit tests of CI before a build, see [Development](#development).
 
 ## Run
 
@@ -133,7 +106,7 @@ The variables the fork adds or the Zebrunner deployment relies on, the other opt
 | `MCLOUD_TLS_PIN` | | Device units (provider, `ios-device`): the pin of the TLS key of MCloud (base64 of the SHA-256 of the DER SubjectPublicKeyInfo of its certificate, as `curl --pinnedpubkey sha256//<pin>` takes it; several separated by `;` or `,`, with or without `sha256//`), the `pin` of the join string of mcloud-agent. With it the requests with the node token to the storage go only to a server that proves one of these keys in the TLS handshake, whatever its chain, its name and `NODE_TLS_REJECT_UNAUTHORIZED`; an invalid value refuses them. Without it they verify the certificate as before, see [Storage](#storage) |
 | `STF_API_NODES_STF_URL`, `STF_API_NODES_CONNECT_SUB`, `STF_API_NODES_CONNECT_PUSH`, `STF_API_NODES_CONNECT_APP_DEALER`, `STF_API_NODES_CONNECT_DEV_DEALER` | `STF_URL` (the URL) | `--nodes-stf-url`, `--nodes-connect-*` of the API unit: what `POST /api/v1/nodes/enroll` gives a node, the public URL of STF and the triproxy endpoints the nodes reach (`tcp://<AGENTS_ADDRESS>:7250`, `:7270`, `:7160`, `:7260` in mcloud; a node uses the first two only, the triproxies refuse the keys of the nodes on the dealers). Without them the invites and enrollments fail (logged) |
 | `STF_API_NODES_WG_ENDPOINT`, `STF_API_NODES_WG_PUBLIC_KEY`, `STF_API_NODES_WG_SERVER_ADDRESS`, `STF_API_NODES_WG_NETWORK` | | `--nodes-wg-endpoint` (`<host>:<port>`, the public UDP endpoint of the head), `--nodes-wg-public-key` (the WireGuard public key of the head), `--nodes-wg-server-address` (the WireGuard address of the head, a host of the network) and `--nodes-wg-network` (IPv4 CIDR, /8 to /30, e.g. `10.234.0.0/24`) of the API unit: the opt-in WireGuard tunnel of the nodes, see [WireGuard tunnel](#wireguard-tunnel). All of them or none: without them the tunnel is off and nothing changes, a part of them or an invalid one stops the unit at the start |
-| `STF_STORAGE_TEMP_DOWNLOAD_ALLOW` | | Private network (CIDR or address) users may install apps from by URL, e.g. an artifact server; `--download-allow` can be repeated |
+| `STF_STORAGE_TEMP_DOWNLOAD_ALLOW` | | Private network (CIDR or address) users may install apps from by URL, e.g. an artifact server; `--download-allow` can be repeated (`STF_STORAGE_S3_DOWNLOAD_ALLOW` of `storage-s3`) |
 | `STF_FORWARD_ALLOW` | | Device units (provider): the networks (CIDR or address, separated by commas or spaces) the port forwards of the users may reach besides the public addresses, e.g. the LAN of the users. Without it a forward to a private, loopback, link-local or metadata address (checked again when connecting, also for host names) fails: a user cannot reach the services, the docker networks or the LAN of the node through it |
 | `STF_CONNECT_TLS` | `true` | Device units: the remote debug answers the CNXN of adb with STLS, adb (platform-tools 30.0.0 or later) upgrades the connection to TLS 1.3 by itself; `false` keeps the plain adb protocol (an older adb), see [Remote debug](#remote-debug) |
 | `STF_CONNECT_ALLOWLIST` | `true` | Device units: the remote debug takes the connections from the addresses of the user who holds the device only (and `STF_CONNECT_ALLOW`), refused before a byte of adb; `false` takes any address (the adb key is the only check) |
@@ -150,6 +123,7 @@ The variables the fork adds or the Zebrunner deployment relies on, the other opt
 | `STF_PROVIDER_VNC_PORT` | `5900` | VNC port of the single device of a provider |
 | `STF_PROVIDER_CONNECT_PORT` | | Fixed remote debug port (`adb connect`, `--connect-url-pattern`) of the Android device of a provider, 1..65535 for the provider; mcloud-device accepts 1024..65535 and passes it to Android only (the `--connect-port` of an iOS device is `MJPEG_PORT`), see [Ports of the Android devices](#ports-of-the-android-devices) |
 | `STF_PROCESSOR_PUBLIC_IP` | `localhost` | Host of the screen URLs of iOS devices without a URL pattern |
+| `STF_PROCESSOR_LOW_BATTERY_THRESHOLD`, `STF_PROCESSOR_LOW_BATTERY_RELEASE` | `15`, `25` | `--low-battery-threshold`, `--low-battery-release` of the processor: a device charged below the threshold (%) is low on battery (`lowBattery` of the device, Android and iOS), and is not low again once charged to the release level, so a device around the threshold does not flap (`lib/util/zebrunner-battery.ts`). The UI shows such a free device as `Low Battery` (a user may still use it) and mcloud-grid skips it; an unknown charge is not low. A threshold of `0` turns the check off; a release below the threshold is the threshold |
 | `STF_ZMQ_CURVE_SERVER_SECRET_KEY` | | Secret key of the triproxies: their tcp endpoints are CURVE servers that accept only the key of the server units (`STF_ZMQ_CURVE_SECRET_KEY`) and the keys of the active enrolled nodes (`STF_NODES_API_URL`), see [ZeroMQ](#zeromq) |
 | `STF_ZMQ_CURVE_SERVER_PUBLIC_KEY` | | Public key of the triproxies: the units and the device providers connect to them over CURVE |
 | `STF_ZMQ_CURVE_SECRET_KEY` | | Secret key of the client, with `STF_ZMQ_CURVE_SERVER_PUBLIC_KEY`; its public key is derived from it. The server units share one key (the triproxies accept it); a device host has its own one, registered by its enrollment |
@@ -228,17 +202,19 @@ What the cleanup does not reset, and why:
 | `GET /api/v1/devices/{serial}/type` | the type of an iOS device as WebDriverAgent tells it, `{"type": "iPhone"}` (also an iPad) or `{"type": "Apple TV"}`; 404 for an unknown device or a device without a type (Android, or not read yet) |
 | `POST /api/v1/user/devices/{serial}/keepalive` | the reservation of a device the user uses lasts its timeout from now: the timeout of a reservation counts the time without a message for the device, and an automation session sends none, so mcloud-grid keeps the devices of its sessions with it. The device gets the `GroupMessage` of its group again on its channel, which changes nothing but its last activity; `403` when the device is not the one of the user (another owner, absent, released; also for an admin), `504` when the device does not answer in 5 s |
 
+A device that does not answer a reservation (`POST /api/v1/user/devices` answers `504` after 5 s) is marked unhealthy with the reason `not-responding` (`statusReason` of the device, `lib/util/zebrunner-device-status.ts`): automation skips it. Its unit clears it as soon as it answers its group (`JoinGroupMessage`, `LeaveGroupMessage`, e.g. a late join or the timeout of an earlier group): the processor sets the device online again and tells the UI. A unit that hangs keeps it until it is restarted (its registration sets the status again). An unhealthy status of an admin (`PUT /api/v1/devices/{serial}`), of a node ([Device status of a node](#device-status-of-a-node)) or of a unit has no reason and is not cleared so.
+
 The `size`, `owner`, `type` and `keepalive` routes need an access token (`Authorization: Bearer <token>`) as the other routes of the API.
 
 The routes of the enrolled device hosts (`/api/v1/nodes/...`, `/api/v1/zebrunner/screen-auth`, `/api/v1/zebrunner/nodes/...`) are described in [Nodes (enrollment)](#nodes-enrollment), `GET /api/v1/zebrunner/hub-auth` in [Grid authentication](#grid-authentication).
 
-The device lists and `GET /api/v1/devices/{serial}` also return `name`, the model of the device, and `screenPort` and `connectPort`, the ports of its worker (Android and iOS, see [Ports of the Android devices](#ports-of-the-android-devices)). The operations tagged `admin` need an admin with the session cookie of the app as with an access token (`lib/units/api/helpers/securityHandlers.ts`; upstream checked the token only).
+The device lists and `GET /api/v1/devices/{serial}` also return `name`, the model of the device, `lowBattery` (see `STF_PROCESSOR_LOW_BATTERY_THRESHOLD` in [Configuration](#configuration); missing until the first battery of the device), and `screenPort` and `connectPort`, the ports of its worker (Android and iOS, see [Ports of the Android devices](#ports-of-the-android-devices)). The operations tagged `admin` need an admin with the session cookie of the app as with an access token (`lib/units/api/helpers/securityHandlers.ts`; upstream checked the token only).
 
 The description of the API (`GET /api/v1/swagger.json`, and `/api-docs` of the unit) needs a signed-in user or an access token as the operations, 401 otherwise (upstream it was public): a client such as `swagger-client` sends the token with the request of the description. `GET /api/v1/users` lists every user to an admin only; another user gets itself and the users of its groups (the owners and members of the groups it owns or belongs to, the root group left out: it has every user), with `email`, `name` and `privilege` as before. The owner of a group adds another user by its email (`PUT /api/v1/groups/{id}/users/{email}`, the field "Add a user by email" of Settings > Groups > Users), the user is then a user of its groups; `PUT /api/v1/groups/{id}/users` without `emails` (every user) is refused to a user who is not an admin (400), it would list every user through the group (`lib/units/api/controllers/users.ts`, `groups.ts`).
 
 ### Access tokens
 
-An access token (`Authorization: ******, the grid of mcloud, `STF_TOKEN`) is 64 hex characters, given once by its creation: `POST /api/v1/user/accessTokens` (`id` of the answer), `POST /api/v1/users/{email}/accessTokens` of an admin, Settings > Keys (the websocket event `user.keys.accessToken.generate`) and `stf token-add`. The database keeps its hash only: the document of the table `accessTokens` has the id `sha256:<hex sha256 of the token>`, the email of the user, the title, `createdAt` and `expiresAt`, and no JWT (upstream the id was the token itself, with a JWT of the user without an expiry, so a copy of the database or a backup gave every token). The API unit, the grid authorization (`hub-auth`) and the routes `GET`/`DELETE /api/v1/user/accessTokens/{id}` (the id is the token) hash the token they get and look the hash up (`lib/util/zebrunner-access-tokens.ts`, `lib/db/api.ts`). The lists of the tokens give the title and `expiresAt`, never the token or its hash.
+An access token (`Authorization: Bearer <token>`, the grid of mcloud, `STF_TOKEN`) is 64 hex characters, given once by its creation: `POST /api/v1/user/accessTokens` (`id` of the answer), `POST /api/v1/users/{email}/accessTokens` of an admin, Settings > Keys (the websocket event `user.keys.accessToken.generate`) and `stf token-add`. The database keeps its hash only: the document of the table `accessTokens` has the id `sha256:<hex sha256 of the token>`, the email of the user, the title, `createdAt` and `expiresAt`, and no JWT (upstream the id was the token itself, with a JWT of the user without an expiry, so a copy of the database or a backup gave every token). The API unit, the grid authorization (`hub-auth`) and the routes `GET`/`DELETE /api/v1/user/accessTokens/{id}` (the id is the token) hash the token they get and look the hash up (`lib/util/zebrunner-access-tokens.ts`, `lib/db/api.ts`). The lists of the tokens give the title and `expiresAt`, never the token or its hash.
 
 | Setting | Default | Effect |
 | --- | --- | --- |
@@ -299,7 +275,7 @@ Without the token the storage is open as in upstream (open routes, any download 
 
 ## ZeroMQ
 
-The units and the device providers talk over ZeroMQ through the triproxies, which have no authentication in upstream: anyone who reaches their ports reads the events of all the devices and sends commands to them. With the `STF_ZMQ_CURVE_*` variables every tcp endpoint uses [CURVE](http://curvezmq.org) (`lib/util/zmqcurve.ts`, applied by `lib/util/zmqutil.ts` to every socket):
+The units and the device providers talk over ZeroMQ through the triproxies, which have no authentication in upstream: anyone who reaches their ports reads the events of all the devices and sends commands to them. With the `STF_ZMQ_CURVE_*` variables every tcp endpoint uses [CURVE](https://curvezmq.org) (`lib/util/zmqcurve.ts`, applied by `lib/util/zmqutil.ts` to every socket):
 
 - the triproxies (the only units that bind) are CURVE servers with `STF_ZMQ_CURVE_SERVER_SECRET_KEY`; their ZAP handler accepts the key of the server units (the public key of `STF_ZMQ_CURVE_SECRET_KEY` of the triproxy) and, on the PUB and PULL sockets only (a node subscribes and pushes, nothing else), the keys of the active enrolled nodes; the DEALER sockets, which send to every device, accept the key of the server units only (a ZAP domain per kind: `stf-nodes`, `stf`). It reads the keys of the nodes from the API unit (`STF_NODES_API_URL`, with `STF_STORAGE_TOKEN`) every 5 s, keeping the last ones while the API unit does not answer; the keys of the revoked nodes and the retired keys of the nodes are refused (deny wins). It refuses the other keys, logging the address and the key once a minute. Until the first read of the keys (the start of the triproxy, the API unit not answering yet) it defers the other keys instead (ZAP 300, a temporary failure, logged once a minute too): libzmq ends such a connection at the handshake interval of the server (30 s) and the client connects again, so the nodes that connect right after a restart of MCloud are let in then, not refused for good. Without a running ZAP handler libzmq refuses every client (`ZMQ_ZAP_ENFORCE_DOMAIN`). A process runs one ZAP handler whatever the number of its CURVE sockets; a new set of keys never restarts it, and a start right after a stop waits until libzmq freed the endpoint of the old handler. ZAP checks a connection only at its handshake and libzmq cannot end the connection of one peer of a bound socket, so a new set of keys that refuses a node key ZAP let in (a revoked node, or a node enrolled again: its old key is retired) makes the triproxy end gracefully (logged `CURVE server: ending the open connections of <n> revoked or retired node keys (<keys>): the unit ends and starts again`), and its supervisor (the restart policy of docker in MCloud) starts it again: every connection ends, the clients connect again within a moment (`ZMQ_RECONNECT_IVL`, the messages in flight are lost) and ZAP refuses the revoked key. The open sessions of a revoked node so end within 5 s; an unbind and a bind of the endpoints instead, without the restart, aborted libzmq 4.3.5 now and then (`pipe.cpp:355`);
 - the other units and the providers connect as CURVE clients of `STF_ZMQ_CURVE_SERVER_PUBLIC_KEY` with `STF_ZMQ_CURVE_SECRET_KEY`. A client whose key is refused logs `The ZeroMQ server <endpoint> refused the CURVE key <public key> of this host: it is not the key of an active enrolled node (enroll the node with this key, or it was revoked)` once a minute per endpoint (the monitor of the socket). libzmq does not connect a refused socket again, not even after the node is enrolled: the unit has to restart.
@@ -320,28 +296,17 @@ The PULL socket of the triproxy of the devices takes the messages of every node 
 
 ## Nodes (enrollment)
 
-A device host ("node", [mcloud-agent](https://github.com/zebrunner/mcloud-agent)) joins with a one-time invite of an
-admin and gets credentials of its own: a node token and its CURVE key, which the admin can revoke. Only enrolled nodes
-provide devices. mcloud wraps the routes in `./zebrunner.sh node-invite` and `./zebrunner.sh nodes`, mcloud-agent in
-`./zebrunner.sh join` and `./zebrunner.sh doctor`.
+A device host ("node", [mcloud-agent](https://github.com/zebrunner/mcloud-agent)) joins with a one-time invite of an admin and gets credentials of its own: a node token and its CURVE key, which the admin can revoke. Only enrolled nodes provide devices. mcloud wraps the routes in `./zebrunner.sh node-invite` and `./zebrunner.sh nodes`, mcloud-agent in `./zebrunner.sh join` and `./zebrunner.sh doctor`.
 
 ### Flow
 
-1. An admin creates an invite for a label and the address of the node (`POST /api/v1/nodes/invites`). The address is
-   the one the server connects to (`STF_PROVIDER_HOST` of the node): chosen by the admin, never by the node.
-2. The node enrolls with the invite and its CURVE public key (`POST /api/v1/nodes/enroll`, no authentication, rate
-   limited by stf-proxy) and gets its node token, the public key of the triproxies, the public URL of STF and the
-   triproxy endpoints. The invite is used once.
-3. The node gives its token to its containers: `STF_NODE_TOKEN` of the stf container (the node proof of the devices and
-   the storage), the registration token of Appium in mcloud-grid.
-4. The triproxies let the key of the node in within 5 s, the storage accepts its token, mcloud-grid verifies it
-   (`POST /api/v1/nodes/verify`), its devices are bound to it (below).
-5. Revocation (`POST /api/v1/nodes/{label}/revoke`) stops all of it; a new invite of the label re-enrolls the node with
-   a new token and key (rotation).
+1. An admin creates an invite for a label and the address of the node (`POST /api/v1/nodes/invites`). The address is the one the server connects to (`STF_PROVIDER_HOST` of the node): chosen by the admin, never by the node.
+2. The node enrolls with the invite and its CURVE public key (`POST /api/v1/nodes/enroll`, no authentication, rate limited by stf-proxy) and gets its node token, the public key of the triproxies, the public URL of STF and the triproxy endpoints. The invite is used once.
+3. The node gives its token to its containers: `STF_NODE_TOKEN` of the stf container (the node proof of the devices and the storage), the registration token of Appium in mcloud-grid.
+4. The triproxies let the key of the node in within 5 s, the storage accepts its token, mcloud-grid verifies it (`POST /api/v1/nodes/verify`), its devices are bound to it (below).
+5. Revocation (`POST /api/v1/nodes/{label}/revoke`) stops all of it; a new invite of the label re-enrolls the node with a new token and key (rotation).
 
-`stf node-add --label <label> --address <host> [--public-key <key>]` enrolls a node directly in the database, without an
-invite, for development and tests: `stf local` and the Compose test of CI use it for their provider (a loopback address
-is accepted there). It takes the token from `STF_NODE_TOKEN`, or prints a new one as `token=<token>`.
+`stf node-add --label <label> --address <host> [--public-key <key>]` enrolls a node directly in the database, without an invite, for development and tests: `stf local` and the Compose test of CI use it for their provider (a loopback address is accepted there). It takes the token from `STF_NODE_TOKEN`, or prints a new one as `token=<token>`.
 
 ### Identifiers and secrets
 
@@ -353,20 +318,11 @@ is accepted there). It takes the token from `STF_NODE_TOKEN`, or prints a new on
 | address | an IPv4 address or a host name, lower case; no scheme, port, path or IPv6; not loopback (`127/8`, `localhost`), `0/8`, link-local or metadata (`169.254/16`, `metadata.google.internal`, ...), multicast or reserved (`224/3`); unique among the nodes. With the [WireGuard tunnel](#wireguard-tunnel): an IPv4 address of a host of its network, not the head | `nodes.address` |
 | WireGuard key | only with the [WireGuard tunnel](#wireguard-tunnel): the public key of the node, base64 of 32 bytes (`wg pubkey`), `^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$`; unique among the nodes; public | `nodes.wgPublicKey` |
 
-The tables are `nodes` {label, address, publicKey, tokenHash, status (`active`, `revoked`), createdAt, revokedAt,
-lastSeenAt, generation (+1 on every re-enrollment), retiredKeys (the keys of the previous enrollments), wgPublicKey (only
-with the WireGuard tunnel)} and
-`node_invites` {hash, label, address, expiresAt, usedAt, createdBy, createdAt}, created by `stf migrate`
-(`lib/db/tables.ts`); a device document gets `node`, `nodeGeneration`, `nodeSealed` (the registration of the binding was
-sealed by its node, [Senders and recipients of the messages](#senders-and-recipients-of-the-messages)) and
-`nodeClaim` (the node its last registration claimed, valid or not, for the diagnostics).
+The tables are `nodes` {label, address, publicKey, tokenHash, status (`active`, `revoked`), createdAt, revokedAt, lastSeenAt, generation (+1 on every re-enrollment), retiredKeys (the keys of the previous enrollments), wgPublicKey (only with the WireGuard tunnel)} and `node_invites` {hash, label, address, expiresAt, usedAt, createdBy, createdAt}, created by `stf migrate` (`lib/db/tables.ts`); a device document gets `node`, `nodeGeneration`, `nodeSealed` (the registration of the binding was sealed by its node, [Senders and recipients of the messages](#senders-and-recipients-of-the-messages)) and `nodeClaim` (the node its last registration claimed, valid or not, for the diagnostics).
 
 ### Routes
 
-Every error is a generic `{"success": false}` (400: malformed or refused input, 401/403: refused credentials, 500: the
-server), the reason is in the log of the API unit; no token or invite is ever logged. The admin routes take an
-admin, with an access token (`Authorization: Bearer <token>`, the `STF_TOKEN` of mcloud) or the session cookie; the
-security handler answers 401 without credentials and 403 to a user.
+Every error is a generic `{"success": false}` (400: malformed or refused input, 401/403: refused credentials, 500: the server), the reason is in the log of the API unit; no token or invite is ever logged. The admin routes take an admin, with an access token (`Authorization: Bearer <token>`, the `STF_TOKEN` of mcloud) or the session cookie; the security handler answers 401 without credentials and 403 to a user.
 
 | Route | Who | Request | Answer |
 | --- | --- | --- | --- |
@@ -384,64 +340,27 @@ security handler answers 401 without credentials and 403 to a user.
 | `GET /api/v1/zebrunner/nodes/wireguard` | server units (`x-stf-internal-token: <STF_STORAGE_TOKEN>`) | | 200 `{"peers": [{"label": "mac-mini-1", "publicKey": "<WireGuard key of the node>", "address": "10.234.0.2"}]}`: the active nodes with a WireGuard key, the peers of the head ([WireGuard tunnel](#wireguard-tunnel)) |
 | `POST /api/v1/zebrunner/nodes/token` | server units (`x-stf-internal-token: <STF_STORAGE_TOKEN>`) | `{"token": "mcn1...."}` | 200 `{"label": "mac-mini-1"}` for the token of an active node, else 403 |
 
-The enrollment checks the shape of the request first (no database), then looks the invite up by its hash; only the
-holder of a valid invite gets further. The invite is used by one atomic conditional update of RethinkDB (unused,
-unexpired, of the label), so of concurrent enrollments with one invite exactly one succeeds. The key of another node
-(current or retired) and the address of another node are refused before the invite is used. A re-enrollment of a label
-replaces the address, the key and the token hash and increments the generation: the old token and key stop working at
-once (the old key is kept in `retiredKeys`, refused by the triproxies). The invites and the enrollments of an API unit
-run one at a time, which keeps the address and the key unique: mcloud runs one API unit.
+The enrollment checks the shape of the request first (no database), then looks the invite up by its hash; only the holder of a valid invite gets further. The invite is used by one atomic conditional update of RethinkDB (unused, unexpired, of the label), so of concurrent enrollments with one invite exactly one succeeds. The key of another node (current or retired) and the address of another node are refused before the invite is used. A re-enrollment of a label replaces the address, the key and the token hash and increments the generation: the old token and key stop working at once (the old key is kept in `retiredKeys`, refused by the triproxies). The invites and the enrollments of an API unit run one at a time, which keeps the address and the key unique: mcloud runs one API unit.
 
 ### WireGuard tunnel
 
-Opt-in (`NODES_WIREGUARD=true` of mcloud): the traffic between the head and its nodes (ZeroMQ, the grid, the screens,
-the relay) goes through a WireGuard tunnel, the head and the nodes publish their ports on their WireGuard address only.
-The devices to the MDM, the users to STF and the nodes to `STF_URL` stay on the public network. STF only enrolls the
-nodes into it; mcloud runs the interface of the head (`mcloud`) and mcloud-agent the ones of the nodes. It is on when
-the API unit has the four options `--nodes-wg-*` (`STF_API_NODES_WG_*`, [Configuration](#configuration)); without them
-nothing of this applies and the routes answer as before (`wgPublicKey` of an enrollment is ignored and not stored).
+Opt-in (`NODES_WIREGUARD=true` of mcloud): the traffic between the head and its nodes (ZeroMQ, the grid, the screens, the relay) goes through a WireGuard tunnel, the head and the nodes publish their ports on their WireGuard address only. The devices to the MDM, the users to STF and the nodes to `STF_URL` stay on the public network. STF only enrolls the nodes into it; mcloud runs the interface of the head (`mcloud`) and mcloud-agent the ones of the nodes. It is on when the API unit has the four options `--nodes-wg-*` (`STF_API_NODES_WG_*`, [Configuration](#configuration)); without them nothing of this applies and the routes answer as before (`wgPublicKey` of an enrollment is ignored and not stored).
 
-- The address of a node is its WireGuard address: an invite takes only an IPv4 address of a host of
-  `--nodes-wg-network`, neither its network nor broadcast address nor the head (400 otherwise), and the enrollment
-  refuses an older invite of another address (403). mcloud allocates the addresses (`./zebrunner.sh node-invite`),
-  the head is the first host of the network. All the checks of the address (the provider host, the screens, the relay,
-  the grid) stay as they are.
-- The enrollment needs `wgPublicKey` (403, logged `the head needs WireGuard: update mcloud-agent`, without a valid
-  one), unique among the nodes of the other labels (403, like the CURVE key, the invite stays unused). It is stored in
-  `nodes.wgPublicKey`; a re-enrollment replaces it (and one without the tunnel removes it). The answer has, besides the
-  usual fields:
-  `"wireguard": {"endpoint": "mcloud.example.com:51820", "publicKey": "<key of the head>", "serverAddress":
-  "10.234.0.1", "address": "10.234.0.2", "network": "10.234.0.0/24", "persistentKeepalive": 25}`
-  (`address` is the address of the node).
-- The head reads its peers from `GET /api/v1/zebrunner/nodes/wireguard` (internal token, stf-proxy refuses
-  `/api/v1/zebrunner/nodes*` from outside) or from `wgPublicKey` of the admin `GET /api/v1/nodes`: the active nodes
-  with a WireGuard key, `AllowedIPs = <address>/32` each. A revoked node is left out, so the head drops it at once.
+- The address of a node is its WireGuard address: an invite takes only an IPv4 address of a host of `--nodes-wg-network`, neither its network nor broadcast address nor the head (400 otherwise), and the enrollment refuses an older invite of another address (403). mcloud allocates the addresses (`./zebrunner.sh node-invite`), the head is the first host of the network. All the checks of the address (the provider host, the screens, the relay, the grid) stay as they are.
+- The enrollment needs `wgPublicKey` (403, logged `the head needs WireGuard: update mcloud-agent`, without a valid one), unique among the nodes of the other labels (403, like the CURVE key, the invite stays unused). It is stored in `nodes.wgPublicKey`; a re-enrollment replaces it (and one without the tunnel removes it). The answer has, besides the usual fields: `"wireguard": {"endpoint": "mcloud.example.com:51820", "publicKey": "<key of the head>", "serverAddress": "10.234.0.1", "address": "10.234.0.2", "network": "10.234.0.0/24", "persistentKeepalive": 25}` (`address` is the address of the node).
+- The head reads its peers from `GET /api/v1/zebrunner/nodes/wireguard` (internal token, stf-proxy refuses `/api/v1/zebrunner/nodes*` from outside) or from `wgPublicKey` of the admin `GET /api/v1/nodes`: the active nodes with a WireGuard key, `AllowedIPs = <address>/32` each. A revoked node is left out, so the head drops it at once.
 
 ### Device binding
 
-The provider and the `ios-device` unit read `STF_NODE_TOKEN` and send with the registration of a device (Android:
-`DevicePortsMessage`, iOS: `InitializeIosDeviceState`) the label, the host of the provider (`--host`,
-`STF_PROVIDER_HOST`) and `nodeProof` = hex HMAC-SHA256(key = the raw sha256 of the token,
-`v1|<serial>|<providerHost>|<screenPort>|<connectPort>`) (`lib/util/zebrunner-nodes.ts`). The processor
-(`lib/units/processor/zebrunner-nodes.ts`) binds the device (`node`, `nodeGeneration`) when the node is active, the
-proof is valid with its token hash and the host is its address. Any other registration is rejected and logged (`Rejected
-the registration of device "<serial>" from "<host>" (node "<label>"): <reason>`): the device gets no ports and no
-binding and is not made ready (an `ios-device` unit gets no registration ack and exits). A device unit without
-`STF_NODE_TOKEN` logs that its devices are rejected. A device is bound only while its node is active and has the
-generation of the binding: revocation and rotation unbind the devices (screens and relay refused) until they register
-again with the new token.
+The provider and the `ios-device` unit read `STF_NODE_TOKEN` and send with the registration of a device (Android: `DevicePortsMessage`, iOS: `InitializeIosDeviceState`) the label, the host of the provider (`--host`, `STF_PROVIDER_HOST`) and `nodeProof` = hex HMAC-SHA256(key = the raw sha256 of the token, `v1|<serial>|<providerHost>|<screenPort>|<connectPort>`) (`lib/util/zebrunner-nodes.ts`). The processor (`lib/units/processor/zebrunner-nodes.ts`) binds the device (`node`, `nodeGeneration`) when the node is active, the proof is valid with its token hash and the host is its address. Any other registration is rejected and logged (`Rejected the registration of device "<serial>" from "<host>" (node "<label>"): <reason>`): the device gets no ports and no binding and is not made ready (an `ios-device` unit gets no registration ack and exits). A device unit without `STF_NODE_TOKEN` logs that its devices are rejected. A device is bound only while its node is active and has the generation of the binding: revocation and rotation unbind the devices (screens and relay refused) until they register again with the new token.
 
-A device bound to another active node stays with it: a registration from any other node (or without a proof) is
-refused and logged the same way, but neither takes the device nor clears its binding and ports. The device moves to
-another node once its node is revoked or enrolled again, or once it has been absent for a minute (`REBIND_AFTER`,
-unplugged there): the heartbeats of the real node make it present again, so a forged absence does not last that long.
-A device unit refused meanwhile registers again on its restart (an `ios-device` unit exits without the ack).
+A device bound to another active node stays with it: a registration from any other node (or without a proof) is refused and logged the same way, but neither takes the device nor clears its binding and ports. The device moves to another node once its node is revoked or enrolled again, or once it has been absent for a minute (`REBIND_AFTER`, unplugged there): the heartbeats of the real node make it present again, so a forged absence does not last that long. A device unit refused meanwhile registers again on its restart (an `ios-device` unit exits without the ack).
 
 ### Screens
 
 stf-proxy sends every connection to `/d/<host>/<serial>/<port>/` through `auth_request` to the API unit, e.g.:
 
-```
+```nginx
 location = /_screen_auth {
   internal;
   proxy_pass http://stf-api:3000/api/v1/zebrunner/screen-auth;
@@ -451,13 +370,11 @@ location = /_screen_auth {
 }
 ```
 
-`GET /api/v1/zebrunner/screen-auth` answers 204 only if the user is signed in, the device of the serial exists and the
-user uses it (or is an admin), the device is bound to an active node, the host is the address of that node and the
-port is the screen port of the device.
+`GET /api/v1/zebrunner/screen-auth` answers 204 only if the user is signed in, the device of the serial exists and the user uses it (or is an admin), the device is bound to an active node, the host is the address of that node and the port is the screen port of the device.
 
 With the 204 the API unit sends a screen ticket in `X-MCloud-Screen-Ticket`, which stf-proxy passes to the node:
 
-```
+```nginx
 location ~ ^/d/... {
   auth_request /_screen_auth;
   auth_request_set $screen_ticket $upstream_http_x_mcloud_screen_ticket;
@@ -466,62 +383,27 @@ location ~ ^/d/... {
 }
 ```
 
-The ticket is
-`v2.<expiry, unix seconds>.<nonce>.<o|a><sha256 of the email of the user>.<hex HMAC-SHA256(key = raw sha256(node token), screen|v2|<serial>|<port>|<expiry>|<nonce>|<o|a><hash>)>`
-(`lib/util/zebrunner-nodes.ts`): a random nonce of 16 bytes, `o` for the user who uses the device, `a` for an admin
-who does not. The screen WebSocket of the device units (`device` and `ios-device`) takes a connection only with a
-valid ticket for its serial and screen port, checked with its `STF_NODE_TOKEN`, or from the loopback of its container
-(the broadcast of the screen of mcloud-device); any other host of the network of the node gets 401, and without
-`STF_NODE_TOKEN` only the loopback is taken. A ticket is:
+The ticket is `v2.<expiry, unix seconds>.<nonce>.<o|a><sha256 of the email of the user>.<hex HMAC-SHA256(key = raw sha256(node token), screen|v2|<serial>|<port>|<expiry>|<nonce>|<o|a><hash>)>` (`lib/util/zebrunner-nodes.ts`): a random nonce of 16 bytes, `o` for the user who uses the device, `a` for an admin who does not. The screen WebSocket of the device units (`device` and `ios-device`) takes a connection only with a valid ticket for its serial and screen port, checked with its `STF_NODE_TOKEN`, or from the loopback of its container (the broadcast of the screen of mcloud-device); any other host of the network of the node gets 401, and without `STF_NODE_TOKEN` only the loopback is taken. A ticket is:
 
-- short-lived: valid for 30 seconds (stf-proxy uses it within milliseconds); a node whose clock is up to 30 seconds
-  behind the one of the head takes it too, a node whose clock is ahead refuses it once its own clock passed the
-  expiry, so keep the clocks of the head and the nodes in sync (NTP);
-- single-use: the device unit keeps the nonces of the tickets it took until their expiry and refuses a ticket again
-  (`the screen ticket was used before`); a browser that opens the screen again gets a new ticket through stf-proxy;
-- bound to the user and the device: for `o` the device unit compares the hash with the email of the owner of the
-  device at that moment (its group), so the ticket of a user is no screen once the user left the device or another
-  user took it (`the screen ticket is for a user who does not use the device now`); an admin (`a`) gets the screen of
-  a device whoever uses it, as the API unit allows.
+- short-lived: valid for 30 seconds (stf-proxy uses it within milliseconds); a node whose clock is up to 30 seconds behind the one of the head takes it too, a node whose clock is ahead refuses it once its own clock passed the expiry, so keep the clocks of the head and the nodes in sync (NTP);
+- single-use: the device unit keeps the nonces of the tickets it took until their expiry and refuses a ticket again (`the screen ticket was used before`); a browser that opens the screen again gets a new ticket through stf-proxy;
+- bound to the user and the device: for `o` the device unit compares the hash with the email of the owner of the device at that moment (its group), so the ticket of a user is no screen once the user left the device or another user took it (`the screen ticket is for a user who does not use the device now`); an admin (`a`) gets the screen of a device whoever uses it, as the API unit allows.
 
-It is not bound to the address of the browser: the node only sees stf-proxy (or the relay of the WireGuard tunnel).
-The refusals are logged by the device unit with their reason. The ticket is checked once, when the socket opens: the
-device units close every screen socket but the loopback ones when the user leaves the device (release, timeout,
-kick), so a screen never outlives the use it was opened for.
+It is not bound to the address of the browser: the node only sees stf-proxy (or the relay of the WireGuard tunnel). The refusals are logged by the device unit with their reason. The ticket is checked once, when the socket opens: the device units close every screen socket but the loopback ones when the user leaves the device (release, timeout, kick), so a screen never outlives the use it was opened for.
 
-The tickets of earlier versions were `v1.<expiry>.<hex HMAC(..., screen|v1|<serial>|<port>|<expiry>)>`: valid for
-60 seconds, reusable and for any user. The API unit makes only `v2` tickets, which the device units of earlier
-versions refuse: update the head and the device images of the nodes together. Until every node runs this version,
-`STF_SCREEN_TICKET_V1=true` for the API unit makes it make `v1` tickets again (logged once as a warning); the device
-units of this version still take a `v1` ticket (only the head makes tickets: without the variable there is none).
-Remove it once every node is updated: a `v1` ticket can be used again within its minute.
+The tickets of earlier versions were `v1.<expiry>.<hex HMAC(..., screen|v1|<serial>|<port>|<expiry>)>`: valid for 60 seconds, reusable and for any user. The API unit makes only `v2` tickets, which the device units of earlier versions refuse: update the head and the device images of the nodes together. Until every node runs this version, `STF_SCREEN_TICKET_V1=true` for the API unit makes it make `v1` tickets again (logged once as a warning); the device units of this version still take a `v1` ticket (only the head makes tickets: without the variable there is none). Remove it once every node is updated: a `v1` ticket can be used again within its minute.
 
-A standalone STF whose browsers open the screen ports of the provider themselves, with no proxy to pass a ticket
-(`docker-compose.yaml`), sets `STF_SCREEN_WITHOUT_TICKET=true` for the provider: its screens are open to any host that
-reaches the screen ports, as in DeviceFarmer STF, so keep these ports off untrusted networks. Never for MCloud.
+A standalone STF whose browsers open the screen ports of the provider themselves, with no proxy to pass a ticket (`docker-compose.yaml`), sets `STF_SCREEN_WITHOUT_TICKET=true` for the provider: its screens are open to any host that reaches the screen ports, as in DeviceFarmer STF, so keep these ports off untrusted networks. Never for MCloud.
 
 ### Device status of a node
 
-`PUT /api/v1/nodes/self/devices/{serial}` lets a node, with its own token, mark a device bound to it `Unhealthy` and
-set its note (cut at 2000 characters): Appium of mcloud-agent does it on the errors of the device its next sessions
-would get too (no space left), with the node token of its container (`NODE_REGISTRATION_TOKEN`). Nothing else: no
-other status, no owner, no device of another node, so the nodes need no access token of an admin of STF.
+`PUT /api/v1/nodes/self/devices/{serial}` lets a node, with its own token, mark a device bound to it `Unhealthy` and set its note (cut at 2000 characters): Appium of mcloud-agent does it on the errors of the device its next sessions would get too (no space left), with the node token of its container (`NODE_REGISTRATION_TOKEN`). Nothing else: no other status, no owner, no device of another node, so the nodes need no access token of an admin of STF.
 
 ### Diagnostics
 
-`GET /api/v1/nodes/self` answers a node, with its own token, what STF knows of it: the node (label, address, status,
-the last time mcloud-grid verified it) and its devices, the ones bound to it and the ones whose last registration
-claimed it, each with `present`, `bound` (bound to the node with its current token) and its ports. A device that
-`bound: false` names was rejected: the log of the processor tells why (`Rejected the registration of device ...`). A
-deployed device missing from the list never registered: its container does not reach the triproxies (the CURVE key of
-the node, `STF_ZMQ_CURVE_SERVER_PUBLIC_KEY`, the endpoints). `./zebrunner.sh doctor` of mcloud-agent calls it,
-`./zebrunner.sh nodes check <label>` of mcloud shows the same from the server side.
+`GET /api/v1/nodes/self` answers a node, with its own token, what STF knows of it: the node (label, address, status, the last time mcloud-grid verified it) and its devices, the ones bound to it and the ones whose last registration claimed it, each with `present`, `bound` (bound to the node with its current token) and its ports. A device that `bound: false` names was rejected: the log of the processor tells why (`Rejected the registration of device ...`). A deployed device missing from the list never registered: its container does not reach the triproxies (the CURVE key of the node, `STF_ZMQ_CURVE_SERVER_PUBLIC_KEY`, the endpoints). `./zebrunner.sh doctor` of mcloud-agent calls it, `./zebrunner.sh nodes check <label>` of mcloud shows the same from the server side.
 
-The label of the node is in the header `X-MCloud-Node` of the answer too: stf-proxy of mcloud checks the node token of
-the MDM paths of the nodes (`/mdm/enroll`, `/android/release`, ...) with this route (`auth_request`) and passes the
-label to mcloud-mdm in that header (the one of the client overwritten); with `MDM_ENFORCE_NODE_BINDING=true` of mcloud,
-mcloud-mdm acts only on the devices whose `node` is that label. An older STF sends no header: mcloud-mdm then refuses
-every MDM call of the nodes while the setting is on.
+The label of the node is in the header `X-MCloud-Node` of the answer too: stf-proxy of mcloud checks the node token of the MDM paths of the nodes (`/mdm/enroll`, `/android/release`, ...) with this route (`auth_request`) and passes the label to mcloud-mdm in that header (the one of the client overwritten); with `MDM_ENFORCE_NODE_BINDING=true` of mcloud, mcloud-mdm acts only on the devices whose `node` is that label. An older STF sends no header: mcloud-mdm then refuses every MDM call of the nodes while the setting is on.
 
 | What is wrong | What STF tells |
 | --- | --- |
@@ -534,61 +416,28 @@ every MDM call of the nodes while the setting is on.
 
 ### Node and server on one machine
 
-A node may run on the machine of the server. The address of its invite is then the LAN address of the machine (a
-loopback address, `0.0.0.0` or `localhost` is refused), mcloud joins and serves on that address too (its
-`AGENTS_ADDRESS`), and the device containers reach the published ports of the triproxies (7160, 7250, 7260, 7270), the
-grid (4446) and stf-proxy (`STF_PORT`) on it. The ports of the devices must not be ports of the server (`STF_PORT`,
-4446, 7160, 7250, 7260, 7270, the adb relay); `./zebrunner.sh doctor` of mcloud-agent checks it.
+A node may run on the machine of the server. The address of its invite is then the LAN address of the machine (a loopback address, `0.0.0.0` or `localhost` is refused), mcloud joins and serves on that address too (its `AGENTS_ADDRESS`), and the device containers reach the published ports of the triproxies (7160, 7250, 7260, 7270), the grid (4446) and stf-proxy (`STF_PORT`) on it. The ports of the devices must not be ports of the server (`STF_PORT`, 4446, 7160, 7250, 7260, 7270, the adb relay); `./zebrunner.sh doctor` of mcloud-agent checks it.
 
 ### Security properties
 
-- Only hashes of tokens and invites are stored; they are compared through their sha256 in constant time and never
-  logged. The node token is shown once.
-- An invite is single use, short lived, bound to a label and an address the admin chose; the node cannot choose where
-  the server connects to.
-- Errors are generic, so the enrollment is no oracle; a malformed enrollment costs no database access, an unknown
-  invite one primary key lookup (stf-proxy rate limits the route).
-- Every node has its own token and CURVE key, revoked on its own: the triproxies refuse the key of a
-  revoked node and end its open sessions within 5 s (they start again), the storage refuses its token within 30 s, mcloud-grid within
-  its verification interval, its devices lose their binding at once.
-- No device without a node: a registration without a valid node proof is rejected, the screens and the relay only
-  serve devices bound to an active node.
-- The triproxies and the storage units get no database access: they ask the API unit, authenticated with the token of
-  the server units, which only answers public keys and yes/no; the token hashes never leave the API unit (they are the
-  keys of the node proofs).
+- Only hashes of tokens and invites are stored; they are compared through their sha256 in constant time and never logged. The node token is shown once.
+- An invite is single use, short lived, bound to a label and an address the admin chose; the node cannot choose where the server connects to.
+- Errors are generic, so the enrollment is no oracle; a malformed enrollment costs no database access, an unknown invite one primary key lookup (stf-proxy rate limits the route).
+- Every node has its own token and CURVE key, revoked on its own: the triproxies refuse the key of a revoked node and end its open sessions within 5 s (they start again), the storage refuses its token within 30 s, mcloud-grid within its verification interval, its devices lose their binding at once.
+- No device without a node: a registration without a valid node proof is rejected, the screens and the relay only serve devices bound to an active node.
+- The triproxies and the storage units get no database access: they ask the API unit, authenticated with the token of the server units, which only answers public keys and yes/no; the token hashes never leave the API unit (they are the keys of the node proofs).
 - The relay and the screens use the registered address of a node, never what a device reports.
-- A node acts on its own devices only and reads the messages to its own devices only: its messages
-  are sealed with its token and the processor encrypts the messages to the channels of its devices
-  with it ([Senders and recipients of the messages](#senders-and-recipients-of-the-messages)).
+- A node acts on its own devices only and reads the messages to its own devices only: its messages are sealed with its token and the processor encrypts the messages to the channels of its devices with it ([Senders and recipients of the messages](#senders-and-recipients-of-the-messages)).
 
 ### Residual risks
 
-- The triproxies end the open ZeroMQ sessions of a revoked node (or of the old key of a node enrolled again) within
-  5 s by binding their PUB and PULL endpoints again ([ZeroMQ](#zeromq)): every client of these sockets reconnects
-  then, the messages in flight on them are lost.
-- A compromised active node can still lie about its own devices (their state, screens and ports on its own address);
-  it cannot bind devices to another node or address, nor take or clear the binding of a device of another active
-  node, nor send the messages of a device of another active node that runs this image (owner, ready, presence,
-  status, remote connect).
-- A compromised node can subscribe to every channel of the triproxy of the devices: it gets the messages to the
-  devices of the other nodes encrypted, the broadcasts to all the devices (`*ALL`) and the messages to channels
-  the database does not know as they are. The devices of a node of an earlier image (bound without a seal) stay
-  as before: any node can send their messages without a seal and read the messages to their channels (and to a
-  group with one of them).
-- The processor caches the nodes and the bindings for 2 s: the seals of a node revoked or enrolled again are taken
-  for 2 s more (CURVE cuts its connections within 5 s), and a device that moved to another node gets the messages
-  of its old node for up to 2 s. With several processors (`stf local` runs two), one reads a change of another one
-  within 2 s: a device that has just joined a group can miss the messages of the other processor to that group
-  meanwhile. The seals have no counter: CURVE keeps a node from seeing the messages of another node, so it has none
-  to replay.
-- The LAN traffic to the grid (Appium of the nodes) is plain HTTP: a node token can be sniffed there, but it is bound
-  to the address of its node for the grid, the device binding and the relay. The opt-in
-  [WireGuard tunnel](#wireguard-tunnel) encrypts it.
-- The uniqueness of the address and key is kept by the API unit serializing the enrollments: several API units could
-  race on two different invites with the same address (one invite is still used once).
-- A processor makes ready only the devices whose last registration it bound, or whose binding the database has: with
-  several processors (`stf local` runs two) the registration and the ready message of a device can reach different
-  ones, the second one waits up to 10 s for the binding the first one writes.
+- The triproxies end the open ZeroMQ sessions of a revoked node (or of the old key of a node enrolled again) within 5 s by ending the unit, which its supervisor starts again ([ZeroMQ](#zeromq)): every client of the triproxy reconnects then, the messages in flight are lost.
+- A compromised active node can still lie about its own devices (their state, screens and ports on its own address); it cannot bind devices to another node or address, nor take or clear the binding of a device of another active node, nor send the messages of a device of another active node that runs this image (owner, ready, presence, status, remote connect).
+- A compromised node can subscribe to every channel of the triproxy of the devices: it gets the messages to the devices of the other nodes encrypted, the broadcasts to all the devices (`*ALL`) and the messages to channels the database does not know as they are. The devices of a node of an earlier image (bound without a seal) stay as before: any node can send their messages without a seal and read the messages to their channels (and to a group with one of them).
+- The processor caches the nodes and the bindings for 2 s: the seals of a node revoked or enrolled again are taken for 2 s more (CURVE cuts its connections within 5 s), and a device that moved to another node gets the messages of its old node for up to 2 s. With several processors (`stf local` runs two), one reads a change of another one within 2 s: a device that has just joined a group can miss the messages of the other processor to that group meanwhile. The seals have no counter: CURVE keeps a node from seeing the messages of another node, so it has none to replay.
+- The LAN traffic to the grid (Appium of the nodes) is plain HTTP: a node token can be sniffed there, but it is bound to the address of its node for the grid, the device binding and the relay. The opt-in [WireGuard tunnel](#wireguard-tunnel) encrypts it.
+- The uniqueness of the address and key is kept by the API unit serializing the enrollments: several API units could race on two different invites with the same address (one invite is still used once).
+- A processor makes ready only the devices whose last registration it bound, or whose binding the database has: with several processors (`stf local` runs two) the registration and the ready message of a device can reach different ones, the second one waits up to 10 s for the binding the first one writes.
 - A host name address can resolve to a forbidden address; only the literal is checked.
 - The TLS pin (`MCLOUD_TLS_PIN`) covers the requests of the device units to the storage; Appium of a node calls `STF_API_URL` with the node token on its own: zebrunner/appium#525 applies the same pin there (mcloud-agent passes it, zebrunner/mcloud-agent#569), an earlier Appium image calls it without the pin.
 
@@ -610,16 +459,17 @@ The `make` targets are thin wrappers over the npm scripts. They run `npm ci` fir
 
 [![Nightly CI](https://github.com/zebrunner/stf/actions/workflows/ci.yml/badge.svg?event=schedule)](https://github.com/zebrunner/stf/actions/workflows/ci.yml?query=event%3Aschedule)
 
-- CI runs on every PR (its jobs `Build`, `Lint, unit and component tests` and `Report` are the required checks of `develop`, so a PR of documentation only runs it too) and on pushes to `develop`/`master` that do not change documentation only (`**.md`, `doc/**`, `LICENSE`, `.github/ISSUE_TEMPLATE/**`). Build, lint, unit, component, integration and Compose run on every one of them; the device legs (Android emulators, iOS simulators) depend on the event:
+- CI runs on every PR (its jobs `Build`, `Lint, unit and component tests` and `Report` are the required checks of `develop`, so a PR of documentation only runs it too) on pushes to `develop` that do not change documentation only (`**.md`, `doc/**`, `LICENSE`, `.github/ISSUE_TEMPLATE/**`; `master` of the triggers is the branch of upstream) and on the tags of the releases ([Build](#build)). Build, lint, unit, component, integration and Compose run on every one of them; the device legs (Android emulators, iOS simulators) depend on the event:
 
   | Event | Android legs | iOS legs |
   | --- | --- | --- |
   | pull request | `quick` | `quick`, only when the PR changes a file of `ios.paths` of `.github/zebrunner-ci.json` (the `ios-device` unit and CLI, the WDA test client, the iOS CI files) or has the label `ci:ios` |
-  | push to `develop`/`master` | none | none |
+  | push to `develop`, a tag | none | none |
   | nightly (`schedule`, 02:30 UTC, on `develop`; GitHub starts it about 8 to 10 hours later) | `full` | `full` |
   | `workflow_dispatch` | the `matrix-profile` input | the `matrix-profile` input |
 
   So a merge into `develop` gets its image from the `Publish` job as soon as the other jobs passed, without waiting for the device legs; the nightly run tests what was merged during the day on every version. The dependency updates (`package.json`, `package-lock.json`) are not in `ios.paths`: the nightly run tests them with iOS, the label `ci:ios` before the merge. Adding the label `ci:ios` runs the last CI run of the PR again (`.github/workflows/zebrunner-ci-ios-label.yml`, which cancels it first when it still runs), whose `Plan` job reads the labels and plans the iOS legs; the other labels run nothing. The report of a run says which device legs did not run and why.
+- The jobs of the tests (`Build`, `Lint, unit and component tests`, `Integration + device-less E2E`, `Compose` and the Android legs) skip their steps on the code that passed them before ([the tested trees](https://github.com/zebrunner/mcloud-conventions#the-tested-trees)): the first step after the checkout looks for the record of the job on the key of the code (the files of the checkout but the documentation of `.github/tested-tree-ignore`: `**/*.md`, `LICENSE` and `.github/gallery/**`, which no test and no build reads), and the last step records the job when it passed (an Android leg when its verdict is `pass`). So a merge of a pull request up to date with `develop`, a release and a pull request of documentation only pass these jobs in seconds; such a job writes the verdict `pass` with the details `passed on this code before`, which `Report` counts. `Build` needs `Plan` and checks the records of the jobs that take its packages and bundle too (the checks, the integration and the Android legs of the plan): it is skipped only when all of them are. The nightly and the manual runs test everything. The iOS legs (run on request: the label `ci:ios` or a change of `ios.paths`), `Plan`, `Report`, `Publish` (it builds the image itself) and `Release` always run. Running a run again (Re-run, the label `ci:ios`) skips the recorded jobs again: run the workflow by hand (`gh workflow run ci.yml --ref <branch>`) to test the same code again.
 - When the hosted macOS runners are short, GitHub cancels a queued iOS leg after about 15 minutes ("The job was not acquired by Runner of type hosted even after multiple attempts"): the leg has no runner, no step and no verdict, and `Report` fails the run. `.github/workflows/zebrunner-ci-ios-rerun.yml` (on `workflow_run` of CI, the file of `develop`) then runs the failed and cancelled jobs of the run again (`gh run rerun --failed`, the not acquired legs and `Report`; the other jobs keep their results and verdicts), up to the third attempt of the run, for pull requests, nightly and manual runs alike. `.github/scripts/zebrunner-ios-rerun.mts` decides: not a run that did not fail (a cancelled one), not a run with a newer run of the same event and branch (the rerun would cancel it), and not a run in which a job that ran failed (a real failure is not hidden by a rerun; a person reruns it), the optional iOS legs and `Report` aside. The summary of its job says why it did or did not run the run again.
 - A failing nightly run fails the workflow run, so GitHub notifies it like any failed run (to the user who last changed the `cron` of `ci.yml`, see the GitHub docs on the notifications of scheduled workflows); its report is the summary of the `Report` job, the badge above shows the last one. GitHub disables a schedule after 60 days without any activity in the repository.
 - Android starts at Android 12 (API 31): `.github/zebrunner-ci.json` sets the lowest API level; `.github/android-matrix.json` stays the upstream file. `.github/scripts/zebrunner-ci.mts` selects the same coverage for the job matrices and the report.
@@ -645,7 +495,7 @@ The fork merges [DeviceFarmer/stf](https://github.com/DeviceFarmer/stf) `master`
 - `api_v1_generated.json` stays the upstream file, the API unit reads `api_v1.yaml`;
 - `package-lock.json` and `test/playwright/package-lock.json` are committed (upstream ignores them): the image and CI install them with `npm ci`. After a merge that changes `package.json`, `npm install` updates the lock file, commit it with the merge; `npm audit` should stay clean, `overrides` in `package.json` pins the fixed versions of nested dependencies (`resolutions` is the same for yarn, kept as upstream has it; npm ignores it);
 - `@types/node` follows the major of the Node.js of `.nvmrc` and of the image (22), so the type check refuses APIs of newer versions: keep it at a merge (upstream may have a newer one); dependabot proposes no major update of it;
-- Dependabot proposes the npm updates weekly: the minor and patch updates of every package in one pull request, each major update in its own (the `@mantine/*` packages together);
+- Dependabot opens one pull request a week per ecosystem (`.github/dependabot.yml`: a group of its updates, the security updates stay one pull request each): npm (the major updates too; an update that needs a change of the code is left out by an `ignore` with its reason until the change is done), the GitHub Actions and the base image of the `Dockerfile`;
 - no editor settings, generated files or permission changes.
 
 A sync: `git fetch upstream && git merge upstream/master`, `npm install` when `package.json` changed, then `make check` and `npm run test:component`.

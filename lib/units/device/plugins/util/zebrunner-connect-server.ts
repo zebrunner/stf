@@ -226,7 +226,11 @@ export class ConnectServer extends EventEmitter {
         drop(`the TLS client key is not an adb key: ${(err as Error).message}`)
         return
       }
-      Promise.resolve(options.parsePublicKey(encoded))
+      // a throw of the parser rejects as well
+      Promise.resolve(encoded)
+        .then(function(text) {
+          return options.parsePublicKey(text)
+        })
         .then(function(publicKey) {
           return options.auth(publicKey)
         })
@@ -237,6 +241,24 @@ export class ConnectServer extends EventEmitter {
         }, function(err: Error) {
           drop(`the key was not accepted: ${err.message}`)
         })
+    }
+
+    // verify: the key of the TLS client certificate, a key of the user or one for the auth handler
+    var verify = function(secure: tls.TLSSocket) {
+      var cert = secure.getPeerX509Certificate()
+      var key = cert ? zc.rsaOfCertificate(cert) : null
+      if (!key) {
+        drop('the TLS client certificate is not an adb key')
+        return
+      }
+      var known = options.knownKeys().some(function(knownKey) {
+        return zc.sameRsaKey(zc.rsaOfAdbKey(knownKey), key!)
+      })
+      if (known) {
+        handOver(cnxn)
+        return
+      }
+      authorize(key)
     }
 
     var startTls = () => {
@@ -267,20 +289,12 @@ export class ConnectServer extends EventEmitter {
         if (timer) {
           clearTimeout(timer)
         }
-        var cert = secure.getPeerX509Certificate()
-        var key = cert ? zc.rsaOfCertificate(cert) : null
-        if (!key) {
-          drop('the TLS client certificate is not an adb key')
-          return
+        try {
+          verify(secure)
         }
-        var known = options.knownKeys().some(function(knownKey) {
-          return zc.sameRsaKey(zc.rsaOfAdbKey(knownKey), key!)
-        })
-        if (known) {
-          handOver(cnxn)
-          return
+        catch (err) {
+          drop(`the TLS client was not checked: ${(err as Error).message}`)
         }
-        authorize(key)
       })
     }
 
@@ -331,8 +345,9 @@ export class ConnectServer extends EventEmitter {
       return false
     }
 
-    onData = function(chunk: Buffer) {
-      buffer = Buffer.concat([buffer, chunk])
+    // handshake: the bytes read so far go as far as they can; a failure closes this connection only (an
+    // exception of a socket handler would end the unit)
+    var handshake = function() {
       while (!done) {
         if (stage === 'proxy') {
           var header = zc.parseProxyHeader(buffer)
@@ -360,6 +375,16 @@ export class ConnectServer extends EventEmitter {
         else if (!packet()) {
           return
         }
+      }
+    }
+
+    onData = function(chunk: Buffer) {
+      buffer = Buffer.concat([buffer, chunk])
+      try {
+        handshake()
+      }
+      catch (err) {
+        drop(`the handshake failed: ${(err as Error).message}`)
       }
     }
 

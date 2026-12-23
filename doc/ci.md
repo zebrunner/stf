@@ -8,10 +8,13 @@ matrix of both runs nightly and with the manual `matrix-profile=full` input, see
 [Fork CI](../ZEBRUNNER.md#ci). Linux jobs run on `ubuntu-24.04`; iOS uses
 macOS simulators. CI needs no secrets: the only
 token involved is the automatic `GITHUB_TOKEN`, used to post the report.
+Fork (Zebrunner): the `private-values` job takes the secret
+`MCLOUD_PRIVATE_PATTERNS`, and `Publish` pushes to public.ecr.aws over OIDC;
+the fork has no `.semaphore/`.
 
 `.github/workflows/docker.yml` builds the images on the same events (fork: the
-arm64 image only, and the Debian image only when its files change, see
-[Build](../ZEBRUNNER.md#build)), and
+arm64 image of the pull requests only; `zebrunner-docker-debian.yml` builds the
+Debian image when its files change, see [Build](../ZEBRUNNER.md#build)), and
 `prepare-release.yml` and `release.yml` cut a release between them. Neither
 holds a stored credential either: both registries are reached over OIDC,
 described under Releasing below.
@@ -29,6 +32,13 @@ described under Releasing below.
 | `android` (matrix) | selected Android releases at API 31 and above: boot an emulator, attach `stf local` to it, and drive it from the browser; not on a push |
 | `ios` (matrix) | selected stable iOS versions; full runs also include the oldest, intermediate and optional preview versions; not on a push, on a pull request only with iOS changes or the label `ci:ios` |
 | `report` | aggregates everything into one sticky PR comment |
+
+Fork (Zebrunner): also `private-values` (no value of a real farm in the files,
+the commits and the pull request), `compose` (the image of the checkout started
+with `docker-compose.yaml` and an emulator), `publish` (the image of a merge
+into `develop` or of a release tag, after `report`) and `release` (the GitHub
+release of a tag). The jobs of the tests skip their steps on the code that
+passed them before, see [Fork CI](../ZEBRUNNER.md#ci).
 
 ### The component tier
 
@@ -345,6 +355,11 @@ only mechanism that works here.
 A job that dies before writing its verdict is reported as failed rather than
 disappearing from the table, which is what `EXPECTED_TIERS` and
 `EXPECTED_ANDROID_FILE` in the `report` job are for.
+
+Fork (Zebrunner): a job that skipped its tests because the code passed them
+before (the tested tree, see [Fork CI](../ZEBRUNNER.md#ci)) still writes its
+verdict: `pass`, with the details `passed on this code before`; such an Android
+leg has no checks of its layers in the table.
 
 ## Flakes
 

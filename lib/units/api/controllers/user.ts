@@ -19,6 +19,7 @@ import accessTokens from '../../../util/zebrunner-access-tokens.js'
 import type {AccessTokenDocument, DeviceDocument} from '../../../types/stf.js'
 import lockutil from '../../../util/lockutil.js'
 import zebrunnerConnect from '../../../util/zebrunner-connect.js'
+import {NOT_RESPONDING} from '../../../util/zebrunner-device-status.js'
 import zebrunnerSession from '../../../util/zebrunner-session.js'
 import proxyaddr from 'proxy-addr'
 import type {Response} from 'express'
@@ -153,6 +154,11 @@ function addUserDevice(req: ApiRequest<AddUserDeviceBody>, res: Response) {
         var responseTimer = setTimeout(function() {
           req.options.channelRouter.removeListener(wireutil.global, messageListener)
           lockutil.unlockDevice(lock)
+          // Fork (Zebrunner): unhealthy until its unit answers again (the processor clears it)
+          dbapi.setDeviceStatusOverride(serial, wire.DeviceStatus.UNHEALTHY, NOT_RESPONDING)
+            .catch(function(err: Error) {
+              log.error('Failed to mark device "%s" as not responding: ', serial, err.stack)
+            })
           return res.status(504).json({
               success: false
             , description: 'Device is not responding'

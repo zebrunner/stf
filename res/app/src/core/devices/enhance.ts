@@ -12,6 +12,7 @@ const stateActions: Record<DeviceState, string> = {
   , using: gettext('Stop Using')
   , busy: gettext('Busy')
   , available: gettext('Use')
+  , lowBattery: gettext('Low Battery')
   , automation: gettext('Stop Automation')
   , unhealthy: gettext('Unhealthy')
 }
@@ -26,6 +27,7 @@ const statePassives: Record<DeviceState, string> = {
   , using: gettext('Using')
   , busy: gettext('Busy')
   , available: gettext('Available')
+  , lowBattery: gettext('Low Battery')
   , automation: gettext('Automating')
   , unhealthy: gettext('Unhealthy')
 }
@@ -138,7 +140,11 @@ export function computeState(device: Device): DeviceState {
       if (device.using) {
         return device.usage === 'automation' ? 'automation' : 'using'
       }
-      return device.owner ? 'busy' : 'available'
+      if (device.owner) {
+        return 'busy'
+      }
+      // Fork (Zebrunner): a user may still use it, automation skips it
+      return device.lowBattery ? 'lowBattery' : 'available'
     default:
       return 'present'
   }

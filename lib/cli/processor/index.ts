@@ -1,6 +1,7 @@
 import {createRequire} from 'module'
 import type {Argv} from 'yargs'
 import type {CommandArgv} from '../../types/cli.js'
+import zebrunnerBattery from '../../util/zebrunner-battery.js'
 
 var require = createRequire(import.meta.url)
 
@@ -39,6 +40,18 @@ var builder = function(yargs: Argv) {
     , type: 'boolean'
     , default: false
     })
+    // Fork (Zebrunner): lib/util/zebrunner-battery.ts
+    .option('low-battery-threshold', {
+      describe: 'A device charged below this level (%) is low on battery: automation skips it, ' +
+        'the UI shows it. 0 turns the check off.'
+    , type: 'number'
+    , default: zebrunnerBattery.DEFAULT_THRESHOLD
+    })
+    .option('low-battery-release', {
+      describe: 'A device low on battery is not low again once charged to this level (%).'
+    , type: 'number'
+    , default: zebrunnerBattery.DEFAULT_RELEASE
+    })
     .option('public-ip', {
       alias: 'pi'
     , describe: 'The IP or hostname to use in iOS device screen URLs.'
@@ -60,6 +73,7 @@ var handler = function(argv: CommandArgv<typeof builder>) {
     , devDealer: argv.connectDevDealer
     }
   , publicIp: argv.publicIp
+  , lowBattery: zebrunnerBattery.lowBatteryPolicy(argv.lowBatteryThreshold, argv.lowBatteryRelease)
   })
 }
 
