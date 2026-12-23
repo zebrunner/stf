@@ -10,6 +10,8 @@ type IosDeviceInfoMessageFields = Parameters<typeof DbApi.setIosDeviceInfo>[0]
 // The documents the methods write, as test/db/api.mts reads them: a built update term is
 // [UPDATE, [[target], {document}]], an insert one is [INSERT, [[table], {document}]]; a read answers readResult
 var writes: any[] = []
+// the built terms of the writes, for what they select
+var terms: any[] = []
 var updateResult: object = {skipped: 0}
 var readResult: object | null = null
 
@@ -19,6 +21,7 @@ var restoreDb = mockModule(new URL('../../../lib/db/index.js', import.meta.url),
     var args = Array.isArray(term) && term.length > 1 && Array.isArray(term[1]) ? term[1] : []
     if (args[1] && typeof args[1] === 'object') {
       writes.push(args[1])
+      terms.push(term)
       return Promise.resolve(updateResult)
     }
     return Promise.resolve(readResult)
@@ -41,6 +44,7 @@ function restoreEnv(name: string, value: string | undefined) {
 describe('zebrunner: dbapi', function() {
   beforeEach(function() {
     writes = []
+    terms = []
     updateResult = {skipped: 0}
     readResult = null
   })
@@ -56,8 +60,22 @@ describe('zebrunner: dbapi', function() {
   it('should override the status without a timestamp of the device units', async function() {
     await dbapi.setDeviceStatusOverride('serial', 7)
     expect(writes[0].status).to.equal(7)
+    expect(writes[0].statusReason).to.equal(null)
     expect(writes[0]).to.have.property('statusChangedAt')
     expect(writes[0]).to.not.have.property('statusTimeStamp')
+  })
+
+  it('should keep the reason of a status STF sets itself', async function() {
+    await dbapi.setDeviceStatusOverride('serial', 7, 'not-responding')
+    expect(writes[0].status).to.equal(7)
+    expect(writes[0].statusReason).to.equal('not-responding')
+  })
+
+  it('should recover only a device that still has the status of the reason', async function() {
+    await dbapi.recoverDeviceStatus('serial', 7, 'not-responding')
+    expect(writes[0].status).to.equal(3)
+    expect(writes[0].statusReason).to.equal(null)
+    expect(JSON.stringify(terms[0])).to.contain('{"status":7,"statusReason":"not-responding"}')
   })
 
   it('should write the low battery of a device', async function() {
@@ -199,13 +217,14 @@ describe('zebrunner: dbapi', function() {
     }
     var message = state()
 
-    it('should make the device present and ready as an iOS device', async function() {
+    it('should make the device present, not ready before its unit is', async function() {
       await dbapi.initializeIosDeviceState('stf.example.com', message)
       var device = writes[0]
       expect(device.present).to.equal(true)
-      expect(device.ready).to.equal(true)
+      expect(device.ready).to.equal(false)
       expect(device.ios).to.equal(true)
       expect(device.owner).to.equal(null)
+      expect(device.statusReason).to.equal(null)
       expect(device.statusTimeStamp).to.equal(0)
       expect(device.model).to.equal('iPhone 15')
       expect(device.platform).to.equal('iOS')

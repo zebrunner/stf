@@ -49,7 +49,7 @@ type UserExpression = r.Expression<UserDocument>
 type InitialDeviceRow = Pick<
   DeviceDocument
 , 'present' | 'provider' | 'status' | 'statusTimeStamp' | 'ready' | 'reverseForwards'
-  | 'remoteConnect' | 'remoteConnectUrl' | 'usage' | 'logs_enabled'
+  | 'remoteConnect' | 'remoteConnectUrl' | 'usage' | 'logs_enabled' | 'statusReason'
 > & {
   owner: null
   presenceChangedAt: r.Expression<r.Time>
@@ -1558,6 +1558,8 @@ dbapi.saveDeviceInitialState = function(serial, device) {
   , provider: device.provider
   , owner: null
   , status: device.status
+    // Fork (Zebrunner): lib/util/zebrunner-device-status.ts
+  , statusReason: null
   , statusChangedAt: r.now()
   , statusTimeStamp: device.statusTimeStamp
   , ready: false
@@ -1616,6 +1618,13 @@ dbapi.saveDeviceStatus = function(serial, status, statusTimeStamp) {
         r.expr(statusTimeStamp).gt(r.row('statusTimeStamp'))
       , status
       , r.row('status')
+      )
+    // Fork (Zebrunner): a status of the unit has no reason, lib/util/zebrunner-device-status.ts
+  , statusReason:
+      r.branch(
+        r.expr(statusTimeStamp).gt(r.row('statusTimeStamp'))
+      , null
+      , r.row('statusReason').default(null)
       )
   , statusChangedAt:
       r.branch(

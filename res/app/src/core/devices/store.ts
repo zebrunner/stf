@@ -57,17 +57,21 @@ export class DeviceTracker {
   private timer: ReturnType<typeof setTimeout> | null = null
   private frame: number | null = null
   private lastFlush = 0
+  // The events that came before the first load: its answer may have been read before them, so they
+  // are applied after the loaded devices, not dropped for a device the tracker does not have yet
+  private early: Array<() => void> | null = []
 
   constructor(private filter: Filter, private serial?: string) {
     this.unsubscribers.push(
-      onSocket('device.add', (event: DeviceEvent) => this.onAdd(event))
-      , onSocket('device.remove', (event: DeviceEvent) => this.onChange(event))
-      , onSocket('device.change', (event: DeviceEvent) => this.onChange(event))
+      onSocket('device.add', (event: DeviceEvent) => this.handle(() => this.onAdd(event)))
+      , onSocket('device.remove', (event: DeviceEvent) => this.handle(() => this.onChange(event)))
+      , onSocket('device.change', (event: DeviceEvent) => this.handle(() => this.onChange(event)))
       , onSocket('device.addGroupDevices', (event: GroupDevicesEvent) =>
-        this.onAddGroupDevices(event))
+        this.handle(() => this.onAddGroupDevices(event)))
       , onSocket('device.removeGroupDevices', (event: GroupDevicesEvent) =>
-        this.onRemoveGroupDevices(event))
-      , onSocket('device.updateGroupDevice', (event: DeviceEvent) => this.onUpdate(event))
+        this.handle(() => this.onRemoveGroupDevices(event)))
+      , onSocket('device.updateGroupDevice', (event: DeviceEvent) =>
+        this.handle(() => this.onUpdate(event)))
     )
   }
 
@@ -89,9 +93,26 @@ export class DeviceTracker {
     this.onAdd({important: true, data: device})
   }
 
+  // The first load is done (or failed): the events that came during it are applied in their order
+  loaded(): void {
+    const early = this.early
+    this.early = null
+    early?.forEach((apply) => apply())
+  }
+
+  private handle(apply: () => void) {
+    if (this.early) {
+      this.early.push(apply)
+    }
+    else {
+      apply()
+    }
+  }
+
   destroy(): void {
     this.unsubscribers.forEach((unsubscribe) => unsubscribe())
     this.unsubscribers = []
+    this.early = null
     if (this.timer) {
       clearTimeout(this.timer)
     }
@@ -270,6 +291,7 @@ function acquire(
         created.error = error
       })
       .finally(() => {
+        tracker.loaded()
         created.loaded = true
       })
     entry = created

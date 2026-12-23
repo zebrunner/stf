@@ -21,6 +21,7 @@ import zebrunnerNodes, {type Sender} from './zebrunner-nodes.js'
 import zebrunnerSenders from './zebrunner-senders.js'
 import zebrunnerRecipients, {type Recipient} from './zebrunner-recipients.js'
 import zebrunnerSeal from '../../util/zebrunner-seal.js'
+import {NOT_RESPONDING} from '../../util/zebrunner-device-status.js'
 import zebrunnerBattery, {type LowBatteryPolicy} from '../../util/zebrunner-battery.js'
 
 var adb = adbutil()
@@ -104,6 +105,24 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
       senders.forget(serial)
       recipients.invalidate()
     }
+  }
+
+  // Fork (Zebrunner): the unit of the device answered its group, so a device marked unhealthy for not
+  // answering a reservation is online again (lib/util/zebrunner-device-status.ts); the UI is told
+  function answered(serial: string) {
+    dbapi.recoverDeviceStatus(serial, wire.DeviceStatus.UNHEALTHY, NOT_RESPONDING)
+      .then(function(stats) {
+        if (stats.replaced) {
+          log.info('Device "%s" answered again, it is no longer unhealthy', serial)
+          appDealer.send([
+            wireutil.global
+          , wireutil.envelope(new wire.DeviceStatusMessage(serial, wire.DeviceStatus.ONLINE, 0))
+          ])
+        }
+      })
+      .catch(function(err) {
+        log.error('Unable to recover the status of device "%s"', serial, err.stack)
+      })
   }
 
   // Fork (Zebrunner): the low battery of a device (lib/util/zebrunner-battery.ts) with its battery;
@@ -488,12 +507,14 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
         dbapi.setDeviceUsage(message.serial, message.usage)
       }
       appDealer.send([channel, data])
+      answered(message.serial)
     })
     .on(wire.LeaveGroupMessage, function(channel, message, data) {
       // Fork (Zebrunner): as JoinGroupMessage
       dbapi.unsetDeviceOwner(message.serial).then(changed(message.serial))
       dbapi.unsetDeviceUsage(message.serial)
       appDealer.send([channel, data])
+      answered(message.serial)
     })
     .on(wire.DeviceLogMessage, function(channel, message, data) {
       appDealer.send([channel, data])

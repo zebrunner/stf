@@ -97,6 +97,8 @@ export interface DeviceDocument {
   present: boolean
   ready: boolean
   status: number
+  // Fork (Zebrunner): why STF set the status itself, lib/util/zebrunner-device-status.ts
+  statusReason?: string | null
   channel: string
   owner: DeviceOwner | null
   group: DeviceGroup
