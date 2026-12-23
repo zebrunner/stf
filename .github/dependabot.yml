@@ -44,6 +44,15 @@ updates:
   - dependency-name: cross-spawn
     update-types:
     - version-update:semver-major
+  # Fork (Zebrunner): webpack 5.114 minifies with a JavaScript minifier of its own instead of Terser, which
+  # breaks the bundle: with 5.114.0 and 5.114.1 React renders nothing, the sign-in page stays blank
+  # (webpack/webpack#24314, the device-less E2E of #1293); 5.114.2 fixes that one but still changes the
+  # code it minifies (webpack/webpack#24384, webpack/webpack#24389, fixed after it). Until a later release
+  - dependency-name: webpack
+    versions:
+    - 5.114.0
+    - 5.114.1
+    - 5.114.2
   # Fork (Zebrunner): one pull request a week for all the updates, the major ones too (the @mantine
   # packages take a major update together); an update that needs a change of the code is left out of
   # it by an ignore above with its reason, until the change is done
