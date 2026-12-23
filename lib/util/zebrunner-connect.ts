@@ -306,6 +306,18 @@ function der(tag: number, ...parts: Buffer[]): Buffer {
   return Buffer.concat([Buffer.from([tag]), length, body])
 }
 
+// integer <bytes>: the DER INTEGER of an unsigned big-endian number in its only valid form (X.690 8.3.2): no
+// leading zero byte but the one a high first bit needs to stay positive; OpenSSL refuses another one ("illegal
+// padding")
+function integer(bytes: Buffer): Buffer {
+  var start = 0
+  while (start < bytes.length - 1 && bytes[start] === 0) {
+    start += 1
+  }
+  var value = bytes.subarray(start)
+  return der(0x02, value[0]! & 0x80 ? Buffer.concat([Buffer.from([0]), value]) : value)
+}
+
 function oid(text: string): Buffer {
   var numbers = text.split('.').map(Number)
   var bytes = [numbers[0]! * 40 + numbers[1]!]
@@ -352,11 +364,9 @@ function certificate(
 ): string {
   var now = Date.now()
   var algorithm = der(0x30, oid(OID_ECDSA_SHA256))
-  var serial = crypto.randomBytes(16)
-  serial[0] = serial[0]! & 0x7f
   var tbs = der(0x30
-  , der(0xa0, der(0x02, Buffer.from([2])))
-  , der(0x02, serial)
+  , der(0xa0, integer(Buffer.from([2])))
+  , integer(crypto.randomBytes(16))
   , algorithm
   , name([[OID_COMMON_NAME, 'STF remote debug']])
   , der(0x30, utcTime(new Date(now - DAY)), utcTime(new Date(now + 3650 * DAY)))
