@@ -53,7 +53,7 @@ export function useDeviceActions(): DeviceActions {
     }
 
     function modified(event: MouseEvent, device: Device): Promise<void> | undefined {
-      if (device.state !== 'available') {
+      if (device.state !== 'available' && device.state !== 'lowBattery') {
         return undefined
       }
       if (event.altKey) {

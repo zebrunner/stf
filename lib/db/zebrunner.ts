@@ -56,6 +56,8 @@ export interface ZebrunnerDbApi extends NodesDbApi {
   , status: number
   , reason?: string | null
   ): Promise<r.WriteResult>
+  // the low battery of the device (lib/util/zebrunner-battery.ts), written only when it changes
+  setDeviceLowBattery(serial: string, lowBattery: boolean): Promise<r.WriteResult>
   // the status of the reason back to online, for a device whose unit answered
   recoverDeviceStatus(serial: string, status: number, reason: string): Promise<r.WriteResult>
   markDeviceAsUsing(serial: string): Promise<r.WriteResult>
@@ -115,6 +117,12 @@ export default function extendDbApi(dbapi: DbApi, db: Db) {
     , statusReason: reason || null
     , statusChangedAt: r.now()
     }))
+  }
+
+  dbapi.setDeviceLowBattery = function(serial, lowBattery) {
+    return db.run(r.table('devices').getAll(serial)
+      .filter(r.row('lowBattery').default(false).ne(lowBattery))
+      .update({lowBattery: lowBattery}))
   }
 
   // Only a device that still has the status of this reason: not one an admin or a node marked since

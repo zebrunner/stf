@@ -151,6 +151,7 @@ const stateOrder: Record<DeviceState, number> = {
   using: 10
   , automation: 15
   , available: 20
+  , lowBattery: 25
   , busy: 30
   , ready: 40
   , preparing: 50

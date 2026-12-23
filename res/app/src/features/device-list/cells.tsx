@@ -21,6 +21,11 @@ export const StatusButton = memo(function StatusButton({device, actions}: {
 }) {
   const [pending, setPending] = useState(false)
   const actionable = Boolean(device.usable) || (actions.adminMode && device.state === 'busy')
+  const {t} = useTranslation()
+  // Fork (Zebrunner): why automation does not take the device
+  const title = device.state === 'lowBattery' ?
+    `${t('Automation does not take this device until it is charged')} (${device.enhancedBatteryPercentage || '-'})` :
+    undefined
 
   return (
     <Button
@@ -29,6 +34,7 @@ export const StatusButton = memo(function StatusButton({device, actions}: {
       color={stateColor(device.state)}
       variant={device.using ? 'filled' : 'light'}
       className={`device-status ${stateClass(device.state)} ${actionable ? '' : classes.inert}`}
+      title={title}
       loading={pending}
       onClick={(event) => {
         const result = actions.status(event, device)

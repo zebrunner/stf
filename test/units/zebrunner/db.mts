@@ -78,6 +78,11 @@ describe('zebrunner: dbapi', function() {
     expect(JSON.stringify(terms[0])).to.contain('{"status":7,"statusReason":"not-responding"}')
   })
 
+  it('should write the low battery of a device', async function() {
+    await dbapi.setDeviceLowBattery('serial', true)
+    expect(writes[0]).to.eql({lowBattery: true})
+  })
+
   it('should mark and unmark a device as being used', async function() {
     await dbapi.markDeviceAsUsing('serial')
     await dbapi.unmarkDeviceAsUsing('serial')

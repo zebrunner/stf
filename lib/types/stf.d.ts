@@ -120,6 +120,8 @@ export interface DeviceDocument {
   restoreOwner?: DeviceRestoreOwner | null
   airplaneMode?: boolean
   battery?: DeviceBattery
+  // Fork (Zebrunner): lib/util/zebrunner-battery.ts
+  lowBattery?: boolean
   browser?: DeviceBrowser
   network?: DeviceNetwork
   display?: Partial<DeviceDisplayMessageFields> & {scale?: number}
