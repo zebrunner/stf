@@ -15,7 +15,8 @@ on:
     branches: [develop, main]
   push:
     branches: [master, develop]
-    # Fork (Zebrunner): a tag <VERSION> on main is a release (ZEBRUNNER.md#build); the paths are not filtered for a tag
+    # Fork (Zebrunner): a tag X.Y or X.Y.Z on main is a release (ZEBRUNNER.md#build); the paths are not filtered
+    # for a tag
     tags: ["[0-9]*"]
     paths-ignore: ['**.md', 'doc/**', 'LICENSE', '.github/ISSUE_TEMPLATE/**']
   schedule:
@@ -1191,8 +1192,8 @@ jobs:
             exit 1
           fi
 
-  # Fork (Zebrunner): the image of a merge into develop and of a release to public.ecr.aws once
-  # Report passed (the file VERSION, ZEBRUNNER.md#build). Every platform is built on a runner of its own.
+  # Fork (Zebrunner): the image of a merge into develop (develop-latest) and of a release (the tag) to
+  # public.ecr.aws once Report passed (ZEBRUNNER.md#build). Every platform is built on a runner of its own.
   # Report does not wait for device legs on a push: they run in the nightly run.
   publish:
     name: Publish

@@ -11,7 +11,6 @@ rethinkdb_data/
 temp/
 tmp/
 .eslintcache
-VERSION
 # Fork (Zebrunner): the files that neither the build (npm pack) nor the image takes, a change of a file of the build
 # context builds the image of develop again (README.md#the-skipped-builds of mcloud-conventions); BuildKit reads
 # .dockerignore and the Dockerfile anyway. The Dockerfiles remove doc, .github, .tx, *.md, *.yaml, LICENSE,
