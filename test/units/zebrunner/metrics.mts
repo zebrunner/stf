@@ -64,6 +64,16 @@ describe('zebrunner: the metrics of every device', function() {
       })
   })
 
+  it('should tell a health or a status the device does not report as unknown', function() {
+    return scrape([{serial: 'R3CX00000AA', battery: {level: 80, health: null, status: 'full'}}
+    , {serial: 'R3CX00000BB', battery: {level: 80, health: null, status: null}}])
+      .register.metrics().then(function(body) {
+        expect(body).to.contain('udid="R3CX00000AA",device="",platform="",node="",' +
+          'health="unknown",status="full"} 1')
+        expect(body).not.to.contain('stf_device_battery_info{udid="R3CX00000BB"')
+      })
+  })
+
   it('should forget a device that is gone and skip a device without serial', function() {
     var metrics = scrape([{serial: 'R3CX00000AA', name: 'A'}, {name: 'no serial'}])
     zebrunnerMetrics.update(metrics.gauges, [{serial: 'R3CX00000BB', name: 'B'}], stateOf)
