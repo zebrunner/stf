@@ -36,7 +36,11 @@ const DEVICE_LABELS = ['udid', 'device', 'platform', 'node']
 
 let defaultMetricsStarted = false
 
+// known <value> <values>: the value, 'unknown' when the device does not report it (iOS reports no health)
 function known(value: unknown, values: string[]): string {
+  if (value === null || typeof value === 'undefined' || value === '') {
+    return 'unknown'
+  }
   return typeof value === 'string' && values.indexOf(value) !== -1 ? value : 'other'
 }
 
@@ -123,7 +127,8 @@ export function update<T extends ZebrunnerMetricsDevice>(
     if (temperature !== null) {
       gauges.batteryTemperature.set(deviceLabels, temperature)
     }
-    if (typeof battery.health !== 'undefined' || typeof battery.status !== 'undefined') {
+    if (known(battery.health, BATTERY_HEALTHS) !== 'unknown' ||
+      known(battery.status, BATTERY_STATUSES) !== 'unknown') {
       gauges.batteryInfo.set(Object.assign({}, deviceLabels, {
         health: known(battery.health, BATTERY_HEALTHS)
       , status: known(battery.status, BATTERY_STATUSES)
