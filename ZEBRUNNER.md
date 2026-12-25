@@ -28,6 +28,7 @@ The image `public.ecr.aws/zebrunner/stf` runs the STF units of [mcloud](https://
 | Android rotation: the rotation of the user is always locked (STFService thawed an unlocked one at once, the sensors turned a device standing in a rack back to portrait), a rotated device is turned back to a locked portrait with the auto-rotate setting it had before when it is released, also without the screen reset (no Home); `--lock-rotation` is ignored | `lib/units/device/plugins/service.ts`, `lib/units/device/plugins/group.ts` |
 | UI: iOS/tvOS controls, the app under `/stf`, device list filter and scroll position | `res/app/src/` (`zebrunner` in the file name, or marked `Fork (Zebrunner)`) |
 | The cookies of an https deployment are Secure whatever the headers of the request, the address of the client is the one stf-proxy saw; `GET /auth/contact` tells the admin to the signed-in users only, `GET /api/v1/users` lists the users of the groups of a user (every user to an admin), the description of the API needs a user, see [Sessions](#sessions) and [REST API](#rest-api) | `lib/util/zebrunner-session.ts`, `lib/util/zebrunner-contact.ts`, `lib/units/api/controllers/users.ts`, `res/app/src/features/settings/groups/` |
+| The metrics of every device in `GET /api/v1/metrics` (its state, node and battery, with the labels of the metrics of mcloud-grid); the default metrics of the process start with the first scrape, see [Metrics](#metrics) | `lib/util/zebrunner-metrics.ts`, `lib/util/metrics.ts` |
 | The REST API keeps the owner of an absent device for an admin and for the owner, as it answers `using` (upstream hid it): a device whose host went away during a session stays controlled. Settings > Devices tells why the API did not remove a device (`Unchanged`): it does not match the removing filters (present, booked, annotated, controlled), such a controlled device needs them at Any | `lib/util/datautil.ts`, `res/app/src/features/settings/devices/` |
 
 ## iOS devices
@@ -231,6 +232,20 @@ Upgrade: `stf migrate` (mcloud runs it before every start) replaces every earlie
 ### Access token of the admin
 
 `stf token-add [--email <email>] [--title <title>] [--ttl <seconds>]` creates an access token of a user directly in the database, without a sign-in, and prints it as `token=<token>`: `./zebrunner.sh start` of mcloud makes STF_TOKEN (the access token of the admin the grid, the node commands and adb-relay use) with it when STF_TOKEN is empty, after `stf migrate` (which creates the admin), also with the OAuth2 and LDAP sign-ins. The user is `STF_ADMIN_EMAIL` of the environment by default, the title is `mcloud`: an earlier token of the user with the title is replaced, the other tokens are kept (Settings, Keys). The database keeps the hash of the token (see [Access tokens](#access-tokens)); `--secret` (`SECRET`) is accepted and not used. The token does not expire unless `--ttl` is given. An unknown user exits with `1`.
+
+### Metrics
+
+`GET /api/v1/metrics` ([doc/METRICS.md](doc/METRICS.md), an admin) also has the series of every device, with the labels `udid` (the serial), `device` (the name), `platform` (`ANDROID`, `IOS`, ... as mcloud-grid names them) and `node` (the label of its node), so a dashboard joins them with the metrics of [mcloud-grid](https://github.com/zebrunner/mcloud-grid#metrics). They are read from the devices of the scrape: a device that is gone has no series.
+
+| Metric | Labels | What |
+| --- | --- | --- |
+| `stf_device_state` | `udid`, `device`, `platform`, `node`, `state` | `1`, the aggregate state of the device (the states of `stf_devices_by_state`: `absent`, `offline`, `unauthorized`, `preparing`, `available`, `busy`, `present`) |
+| `stf_device_battery_percent` | `udid`, `device`, `platform`, `node` | The charge of the battery, %; none when the device does not report it |
+| `stf_device_battery_temperature_celsius` | `udid`, `device`, `platform`, `node` | The temperature of the battery, degrees Celsius; none when the device does not report it |
+| `stf_device_battery_info` | `udid`, `device`, `platform`, `node`, `health`, `status` | `1`: the health (`good`, `overheat`, `dead`, `over_voltage`, `unspecified_failure`, `cold`, `unknown`) and the charging status (`charging`, `discharging`, `not_charging`, `full`, `unknown`) of the battery; another value the device reports is `other` |
+| `stf_device_low_battery` | `udid`, `device`, `platform`, `node` | `1` while the device is low (`lowBattery`, see `STF_PROCESSOR_LOW_BATTERY_THRESHOLD`): automation skips it |
+
+The default metrics of the process (`process_*`, `nodejs_*`, among them the event loop delay, sampled every 10 ms) start with the first scrape of the unit, not with the unit (upstream): an STF nobody scrapes does no work for them.
 
 ## Grid authentication
 
