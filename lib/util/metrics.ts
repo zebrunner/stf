@@ -6,6 +6,9 @@ import client from 'prom-client'
 
 import apiutil from './apiutil.js'
 import wire from '../wire/index.js'
+// Fork (Zebrunner): the metrics of every device, lib/util/zebrunner-metrics.ts
+import zebrunnerMetrics from './zebrunner-metrics.js'
+import type {ZebrunnerMetricsDevice} from './zebrunner-metrics.js'
 
 type Counts = {[label: string]: number}
 
@@ -86,7 +89,7 @@ metrics.USER_PRIVILEGES = [apiutil.ROOT, apiutil.ADMIN, apiutil.USER]
 const register = new client.Registry()
 
 register.setDefaultLabels({app: 'stf'})
-client.collectDefaultMetrics({register: register})
+// Fork (Zebrunner): the default metrics start with the first scrape (zebrunner-metrics.ts)
 
 const gauges = {
   devicesTotal: new client.Gauge({
@@ -148,6 +151,8 @@ const gauges = {
   , labelNames: ['class']
   , registers: [register]
   })
+  // Fork (Zebrunner)
+, zebrunner: zebrunnerMetrics.createGauges(register)
 }
 
 function zeroFill(values: string[]) {
@@ -277,6 +282,14 @@ metrics.update = function(
   gauges.groupsActive.set(groupStats.active)
   setLabeled(gauges.groupsByState, 'state', groupStats.byState)
   setLabeled(gauges.groupsByClass, 'class', groupStats.byClass)
+
+  // Fork (Zebrunner)
+  zebrunnerMetrics.update(
+    gauges.zebrunner
+  , devices as Array<MetricsDevice & ZebrunnerMetricsDevice>
+  , metrics.deviceState
+  )
+  zebrunnerMetrics.startDefaultMetrics(register)
 }
 
 metrics.register = register
