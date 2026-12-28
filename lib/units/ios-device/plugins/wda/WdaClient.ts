@@ -130,11 +130,17 @@ export default syrup.serial()
 
         log.info('stopping wda session: ', currentSessionId)
         this.ownSession = false
-        // Fork (Zebrunner): the default settings of WDA back first
-        return stopFastInput().then(() => this.handleRequest({
+        // Fork (Zebrunner): the default settings of WDA back first. A failed delete is not fatal:
+        // WDA may have ended the session already (Appium replaced it, 404 Session does not exist)
+        // or be unreachable, and either way the session is gone (#1314)
+        return stopFastInput().then(() => request({
           method: 'DELETE'
         , uri: `${this.baseUrl}/session/${currentSessionId}`
+        , json: true
         }))
+          .catch(function(err: Error) {
+            log.warn('Unable to delete wda session %s: %s', currentSessionId, err.message)
+          })
       }
 
     , setStatus: function(status: number) {
