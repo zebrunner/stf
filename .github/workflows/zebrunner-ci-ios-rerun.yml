@@ -20,7 +20,10 @@ concurrency:
 jobs:
   rerun:
     name: Run the iOS legs no runner took again
-    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event != 'push'
+    # a failed merge group has left the merge queue already: its pull request enters it again (gh pr merge)
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.event != 'push' &&
+      github.event.workflow_run.event != 'merge_group'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

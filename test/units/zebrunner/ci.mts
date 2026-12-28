@@ -236,6 +236,14 @@ describe('zebrunner: CI', function() {
         expect([result.android, result.ios]).to.eql([true, true])
       })
 
+      it('should plan a merge group like a pull request', function() {
+        var result = plan('merge_group', ['lib/units/device/index.ts'])
+        expect([result.android, result.ios]).to.eql([true, false])
+        expect(result.note).to.match(/^the merge group changes no file/)
+        result = plan('merge_group', ['lib/units/ios-device/plugins/wda/session.ts'])
+        expect([result.android, result.ios]).to.eql([true, true])
+      })
+
       it('should run iOS when the files of the pull request are unknown', function() {
         var result = plan('pull_request', null)
         expect([result.android, result.ios]).to.eql([true, true])

@@ -11,9 +11,12 @@ PLATFORMS ?= linux/amd64,linux/arm64
 # the publish job of CI (mcloud-conventions) pushes each platform by digest (PUSH_OUTPUT); no PUSH_CACHE, so it
 # builds without the cache of GitHub Actions
 PUSH_OUTPUT ?= --tag $(IMAGE_REPO):$(VERSION) --push
+# make release (ZEBRUNNER.md#build): the shared tests/release.sh of mcloud-conventions at this ref, read by gh (the
+# repository is not synced, so it has no copy of the script)
+CONVENTIONS_REF ?= v1
 
 .DEFAULT_GOAL := help
-.PHONY: help check lint test build push
+.PHONY: help check lint test release build push
 
 help: ## this list
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/'
@@ -26,6 +29,12 @@ lint: node_modules/.package-lock.json ## the lint of CI: npm run lint, the shell
 
 test: node_modules/.package-lock.json ## the unit tests of CI: npm run test:unit, mocha over the compiled lib/
 	npm run test:unit
+
+release: ## the pull request of a release into main: make release VERSION=<X.Y or X.Y.Z>
+	@script="$$(gh api -H 'Accept: application/vnd.github.raw' \
+	  'repos/zebrunner/mcloud-conventions/contents/shared/tests/release.sh?ref=$(CONVENTIONS_REF)')" || \
+	  { echo "release: tests/release.sh of mcloud-conventions ($(CONVENTIONS_REF)) is not read: gh auth login"; exit 1; }; \
+	bash -c "$$script" release "$(filter-out dev,$(VERSION))"
 
 build: ## the docker image IMAGE_REPO:VERSION for the platform of this machine: make build VERSION=<tag>
 	docker build --progress=plain --provenance=false --build-arg VERSION=$(VERSION) --tag $(IMAGE_REPO):$(VERSION) .

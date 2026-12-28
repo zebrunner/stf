@@ -45,9 +45,13 @@ function fakeWda(state: FakeWda) {
     })
   })
   app.delete('/session/:id', function(req, res) {
-    if (state.active === req.params.id) {
-      state.active = null
+    if (state.active !== req.params.id) {
+      res.status(404).json({
+        value: {error: 'invalid session id', message: 'Session does not exist'}
+      })
+      return
     }
+    state.active = null
     res.json({value: null})
   })
   app.get('/session/:id/orientation', function(req, res) {
@@ -158,6 +162,34 @@ describe('zebrunner: iOS WDA session', function() {
       await wdaClient.client.stopSession()
       expect(state.calls).to.include('DELETE /session/' + own)
       expect(state.active).to.equal(null)
+    })
+
+    it('should not stop the unit when WDA has ended the session it deletes', async function() {
+      await wdaClient.client.startSession()
+      var own = wdaClient.client.sessionId
+      // Appium creates its session, WDA ends the one of STF
+      state.active = 'appium'
+
+      await wdaClient.client.stopSession()
+      expect(state.calls).to.include('DELETE /session/' + own)
+      expect(state.active).to.equal('appium')
+      expect(wdaClient.fatal).to.eql([])
+      expect(wdaClient.absent).to.eql([])
+    })
+
+    it('should not stop the unit when WDA is down while it deletes its session', async function() {
+      await wdaClient.client.startSession()
+      var baseUrl = wdaClient.client.baseUrl
+      // nothing listens on it
+      wdaClient.client.baseUrl = 'http://127.0.0.1:1'
+      try {
+        await wdaClient.client.stopSession()
+      }
+      finally {
+        wdaClient.client.baseUrl = baseUrl
+      }
+      expect(wdaClient.fatal).to.eql([])
+      expect(wdaClient.absent).to.eql([])
     })
 
     it('should take the next session when its session ends under it', async function() {
