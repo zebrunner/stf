@@ -8,6 +8,7 @@ import wire from '../../../wire/index.js'
 import wireutil from '../../../wire/util.js'
 import grouputil from '../../../util/grouputil.js'
 import lifecycle from '../../../util/lifecycle.js'
+import zebrunnerAbsent from '../../../util/zebrunner-absent.js'
 import type {
   IosDeviceOptions
 , IosGroupPlugin
@@ -188,10 +189,16 @@ export default syrup.serial()
       }
     })
 
+    // Fork (Zebrunner): after its group, the device leaves STF (lib/util/zebrunner-absent.ts); the
+    // heartbeat stopped first (its observer comes earlier and runs at once), so the reaper does not
+    // bring it back before the next unit introduces it
     lifecycle.observe(function() {
       return plugin.leave('device_absent')
         .catch(grouputil.NoGroupError, function() {
           return true
+        })
+        .finally(function() {
+          return zebrunnerAbsent.announceAbsent(push, [options.serial])
         })
     })
 
