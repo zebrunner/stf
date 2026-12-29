@@ -20,6 +20,9 @@ var lib = new URL('../../../lib/', import.meta.url)
 interface FakeSocket {
   type: string
   sent: Buffer[][]
+  closed: boolean
+  // what was sent after the socket was closed, never delivered
+  lost: number
   listeners: Array<(channel: Buffer, data: Buffer) => void>
 }
 
@@ -120,14 +123,23 @@ describe('zebrunner: provider registration', function() {
       }
     })
     sinon.stub(zmqutil, 'socket').callsFake(function(type: string) {
-      var sock: FakeSocket = {type: type, sent: [], listeners: []}
+      var sock: FakeSocket = {type: type, sent: [], closed: false, lost: 0, listeners: []}
       sockets.push(sock)
       return {
         connect: function() {}
       , subscribe: function() {}
-      , close: function() {}
-      , send: function(message: Buffer[]) {
+      , close: function() {
+          sock.closed = true
+        }
+      , send: function(message: Buffer[], _flags?: number, callback?: () => void) {
+          if (sock.closed) {
+            sock.lost++
+            return
+          }
           sock.sent.push(message)
+          if (callback) {
+            process.nextTick(callback)
+          }
         }
       , on: function(event: string, listener: (channel: Buffer, data: Buffer) => void) {
           if (event === 'message') {
@@ -148,11 +160,20 @@ describe('zebrunner: provider registration', function() {
     logger.on('entry', onEntry)
   })
 
-  afterEach(async function() {
-    await Promise.all(observers.map(function(fn) {
+  // the shutdown of the provider, with the timers it waits for
+  async function stop() {
+    var stopped = Promise.all(observers.splice(0).map(function(fn) {
       return fn()
     }))
+    for (var i = 0; i < 50; i++) {
+      await clock.tickAsync(100)
+    }
+    await stopped
     await settle()
+  }
+
+  afterEach(async function() {
+    await stop()
     logger.removeListener('entry', onEntry)
     restoreAdb()
     clock.restore()
@@ -203,6 +224,31 @@ describe('zebrunner: provider registration', function() {
     expect(fatal.called).to.equal(false)
     expect(messages(logger.Level.INFO)).to.include(
       'Providing 0 of 1 device(s); waiting for "serial1"')
+  })
+
+  it('should say the device of its worker is gone before it closes the output', async function() {
+    await start()
+    ack('serial1')
+    await settle()
+    // the worker is forked 100 ms after the registration
+    await clock.tickAsync(200)
+    await settle()
+
+    await stop()
+    var push = socket('push')
+    var absent = push.sent
+      .map(function(message) {
+        return wire.Envelope.decode(message[1]!)
+      })
+      .filter(function(envelope) {
+        return envelope.type === wire.MessageType.DeviceAbsentMessage
+      })
+      .map(function(envelope) {
+        return wire.DeviceAbsentMessage.decode(envelope.message).serial
+      })
+    expect(absent).to.include('serial1')
+    expect(push.closed).to.equal(true)
+    expect(push.lost).to.equal(0)
   })
 
   it('should still exit when the registered device cannot be provided', async function() {

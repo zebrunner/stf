@@ -13,6 +13,7 @@ import wireutil from '../../wire/util.js'
 import wirerouter from '../../wire/router.js'
 import procutil from '../../util/procutil.js'
 import lifecycle from '../../util/lifecycle.js'
+import zebrunnerAbsent from '../../util/zebrunner-absent.js'
 import srv from '../../util/srv.js'
 import zmqutil from '../../util/zmqutil.js'
 // Fork (Zebrunner): what to check when the processor does not ack a device
@@ -507,20 +508,33 @@ export default function(options: ProviderOptions) {
       lifecycle.fatal()
     })
 
+  // Fork (Zebrunner): the workers stop first (their heartbeats with them), then their devices leave
+  // STF (lib/util/zebrunner-absent.ts) before the output closes; the absence of a retiring worker
+  // was lost on the closed socket and the device stayed ready until the reaper missed it
   lifecycle.observe(function() {
-    [push, sub].forEach(function(sock) {
-      try {
-        sock.close()
-      }
-      catch (err) {
-        // No-op
-      }
-    })
+    try {
+      sub.close()
+    }
+    catch (err) {
+      // No-op
+    }
 
     clearTimeout(totalsTimer)
 
-    return Promise.all(Object.keys(workers).map(function(serial) {
+    var serials = Object.keys(workers)
+    return Promise.all(serials.map(function(serial) {
       return workers[serial]!.stop()
     }))
+      .then(function() {
+        return zebrunnerAbsent.announceAbsent(push, serials)
+      })
+      .finally(function() {
+        try {
+          push.close()
+        }
+        catch (err) {
+          // No-op
+        }
+      })
   })
 }
