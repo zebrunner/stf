@@ -60,6 +60,11 @@ export interface ZebrunnerDbApi extends NodesDbApi {
   setDeviceLowBattery(serial: string, lowBattery: boolean): Promise<r.WriteResult>
   // the status of the reason back to online, for a device whose unit answered
   recoverDeviceStatus(serial: string, status: number, reason: string): Promise<r.WriteResult>
+  // the present and ready devices with the status of the reason, for the processor to ask them
+  loadDevicesOfStatus(
+    status: number
+  , reason: string
+  ): Promise<Array<{serial: string, channel: string}>>
   markDeviceAsUsing(serial: string): Promise<r.WriteResult>
   unmarkDeviceAsUsing(serial: string): Promise<r.WriteResult>
   setDeviceIosBattery(message: BatteryIosEventFields): Promise<r.WriteResult>
@@ -133,6 +138,15 @@ export default function extendDbApi(dbapi: DbApi, db: Db) {
       , statusReason: null
       , statusChangedAt: r.now()
       }))
+  }
+
+  dbapi.loadDevicesOfStatus = function(status, reason) {
+    return db.run(r.table('devices')
+      .filter({status: status, statusReason: reason, present: true, ready: true})
+      .pluck('serial', 'channel'))
+      .then(function(cursor) {
+        return cursor.toArray()
+      })
   }
 
   dbapi.markDeviceAsUsing = function(serial) {

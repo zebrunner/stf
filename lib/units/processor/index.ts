@@ -26,6 +26,9 @@ import zebrunnerBattery, {type LowBatteryPolicy} from '../../util/zebrunner-batt
 
 var adb = adbutil()
 
+// Fork (Zebrunner): a device marked not-responding is asked this often whether it answers again
+export const PROBE_INTERVAL = 30000
+
 interface ProcessorOptions {
   name?: string
   autoRestoreOwner: boolean
@@ -33,6 +36,8 @@ interface ProcessorOptions {
   publicIp: string
   // Fork (Zebrunner): lib/util/zebrunner-battery.ts, the defaults without it
   lowBattery?: LowBatteryPolicy
+  // Fork (Zebrunner): how often a device marked not-responding is asked (ms), PROBE_INTERVAL
+  probeInterval?: number
   endpoints: {
     appDealer: string[]
     devDealer: string[]
@@ -123,6 +128,67 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
       .catch(function(err) {
         log.error('Unable to recover the status of device "%s"', serial, err.stack)
       })
+  }
+
+  // Fork (Zebrunner): a device marked not-responding gets no group message any more (mcloud-grid does
+  // not reserve an unhealthy device), so its unit could never answer one. It is asked a read-only
+  // request every probeInterval instead, in a transaction on a private channel: any answer of the
+  // device on it clears the mark (answered). Android reads its ringer mode, iOS refuses it at once.
+  // The request is encrypted for the node of the device as any message to its channel, so another
+  // node cannot learn the channel and answer for it. A unit that hangs does not answer.
+  var probeInterval = options.probeInterval || PROBE_INTERVAL
+  var probes = new Map<string, {serial: string, at: number}>()
+  var probing = false
+
+  function probeNotResponding() {
+    if (probing) {
+      return
+    }
+    probing = true
+    var now = Date.now()
+    probes.forEach(function(probe, channel) {
+      if (now - probe.at > 2 * probeInterval) {
+        probes.delete(channel)
+      }
+    })
+    Promise.try(function() {
+      return dbapi.loadDevicesOfStatus(wire.DeviceStatus.UNHEALTHY, NOT_RESPONDING)
+    })
+      .then(function(devices) {
+        devices.forEach(function(device) {
+          if (!device.channel) {
+            return
+          }
+          var channel = wireutil.makePrivateChannel()
+          probes.set(channel, {serial: device.serial, at: now})
+          recipients.send(devDealer, [
+            device.channel
+          , wireutil.transaction(channel, new wire.RingerGetMessage())
+          ])
+        })
+      })
+      .catch(function(err) {
+        log.error('Unable to ask the devices that did not respond', err.stack)
+      })
+      .finally(function() {
+        probing = false
+      })
+  }
+
+  var probeTimer = setInterval(probeNotResponding, probeInterval)
+  lifecycle.observe(function() {
+    clearInterval(probeTimer)
+  })
+
+  // the answer of a device to its probe, false for any other transaction
+  function probeAnswered(channel: string | Buffer, source: string) {
+    var probe = probes.get(String(channel))
+    if (!probe || probe.serial !== source) {
+      return false
+    }
+    probes.delete(String(channel))
+    answered(source)
+    return true
   }
 
   // Fork (Zebrunner): the low battery of a device (lib/util/zebrunner-battery.ts) with its battery;
@@ -527,6 +593,10 @@ export default db.ensureConnectivity(function(options: ProcessorOptions) {
       appDealer.send([channel, data])
     })
     .on(wire.TransactionDoneMessage, function(channel, message, data) {
+      // Fork (Zebrunner): the answer to a probe is for the processor only
+      if (probeAnswered(channel, message.source)) {
+        return
+      }
       appDealer.send([channel, data])
     })
     .on(wire.DeviceLogcatEntryMessage, function(channel, message, data) {
