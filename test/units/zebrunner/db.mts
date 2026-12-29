@@ -12,6 +12,8 @@ type IosDeviceInfoMessageFields = Parameters<typeof DbApi.setIosDeviceInfo>[0]
 var writes: any[] = []
 // the built terms of the writes, for what they select
 var terms: any[] = []
+// the built terms of the reads
+var reads: any[] = []
 var updateResult: object = {skipped: 0}
 var readResult: object | null = null
 
@@ -24,6 +26,7 @@ var restoreDb = mockModule(new URL('../../../lib/db/index.js', import.meta.url),
       terms.push(term)
       return Promise.resolve(updateResult)
     }
+    reads.push(term)
     return Promise.resolve(readResult)
   }
 }})
@@ -45,6 +48,7 @@ describe('zebrunner: dbapi', function() {
   beforeEach(function() {
     writes = []
     terms = []
+    reads = []
     updateResult = {skipped: 0}
     readResult = null
   })
@@ -76,6 +80,19 @@ describe('zebrunner: dbapi', function() {
     expect(writes[0].status).to.equal(3)
     expect(writes[0].statusReason).to.equal(null)
     expect(JSON.stringify(terms[0])).to.contain('{"status":7,"statusReason":"not-responding"}')
+  })
+
+  it('should load the present and ready devices with the status of the reason', async function() {
+    readResult = {
+      toArray: function() {
+        return [{serial: 'serial', channel: 'channel'}]
+      }
+    }
+    var devices = await dbapi.loadDevicesOfStatus(7, 'not-responding')
+    expect(devices).to.eql([{serial: 'serial', channel: 'channel'}])
+    expect(JSON.stringify(reads[0])).to.contain(
+      '{"status":7,"statusReason":"not-responding","present":true,"ready":true}'
+    )
   })
 
   it('should write the low battery of a device', async function() {
