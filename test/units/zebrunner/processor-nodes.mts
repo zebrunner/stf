@@ -83,6 +83,7 @@ describe('zebrunner: processor and the nodes', function() {
     , ports: Array<[string, unknown]>
     , recovered: Array<[string, number, string]>
     , recovers: number
+    , notResponding: Array<{serial: string, channel: string}>
     , lowBatteries: Array<[string, boolean]>
     , appSide: ReturnType<typeof zmq.socket>
     , devSide: ReturnType<typeof zmq.socket>
@@ -126,6 +127,9 @@ describe('zebrunner: processor and the nodes', function() {
   , recoverDeviceStatus: function(serial: string, status: number, reason: string) {
       recovered.push([serial, status, reason])
       return Promise.resolve({replaced: recovers})
+    }
+  , loadDevicesOfStatus: function() {
+      return Promise.resolve(notResponding || [])
     }
   , lookupUserByAdbFingerprint: function(fingerprint: string) {
       return Promise.resolve(fingerprint === 'key-of-mallory' ? MALLORY : null)
@@ -227,6 +231,7 @@ describe('zebrunner: processor and the nodes', function() {
       name: 'proc-test'
     , autoRestoreOwner: false
     , publicIp: '127.0.0.1'
+    , probeInterval: 100
     , endpoints: {
         appDealer: [`tcp://127.0.0.1:${appPort}`]
       , devDealer: [`tcp://127.0.0.1:${devPort}`]
@@ -257,6 +262,7 @@ describe('zebrunner: processor and the nodes', function() {
     ports = []
     recovered = []
     recovers = 0
+    notResponding = []
     lowBatteries = []
     toApp = []
     toDevices = []
@@ -416,6 +422,67 @@ describe('zebrunner: processor and the nodes', function() {
     await delay(100)
     expect(recovered).to.have.length(1)
     expect(toApp).to.have.length(1)
+  })
+
+  // the probes of the devices marked not-responding the node of the label reads: [channel, tx]
+  function probesReadBy(label: string) {
+    var me = signer(label) as NodeSigner
+    return toDevices
+      .map(function([channel, data]) {
+        var plain = zebrunnerSeal.isEncrypted(data) ?
+          zebrunnerSeal.decrypt(me, channel!, data) :
+          null
+        var envelope = plain ? wire.Envelope.decode(plain) : null
+        return envelope && envelope.type === wire.MessageType.RingerGetMessage ?
+          [String(channel), envelope.channel] :
+          null
+      })
+      .filter(Boolean) as Array<[string, string]>
+  }
+
+  it('should ask a device marked not-responding until it answers', async function() {
+    recovers = 1
+    notResponding = [{serial: 'victim', channel: 'channel-victim'}]
+    await until(function() {
+      return probesReadBy('node-1').length > 0
+    })
+    // for the node of the device only
+    expect(probesReadBy('node-2')).to.eql([])
+    var [channel, tx] = probesReadBy('node-1')[0]!
+    expect(channel).to.equal('channel-victim')
+    expect(recovered).to.eql([])
+
+    fromNode(signer('node-1'), tx, new wire.TransactionDoneMessage(
+      'victim', 0, false, 'Not supported on iOS'
+    ))
+    await until(function() {
+      return recovered.length > 0
+    })
+    expect(recovered).to.eql([['victim', wire.DeviceStatus.UNHEALTHY, 'not-responding']])
+    await until(function() {
+      return toApp.length > 0
+    })
+    // the UI gets the new status, not the answer to the probe
+    expect(toApp.map(function(frames) {
+      return wire.Envelope.decode(frames[1]!).type
+    })).to.eql([wire.MessageType.DeviceStatusMessage])
+  })
+
+  it('should not take the answer of another device for the one probed', async function() {
+    notResponding = [{serial: 'victim', channel: 'channel-victim'}]
+    await until(function() {
+      return probesReadBy('node-1').length > 0
+    })
+    var tx = probesReadBy('node-1')[0]![1]
+    notResponding = []
+    fromNode(signer('node-2'), tx, new wire.TransactionDoneMessage('own', 0, true, ''))
+    fromNode(signer('node-2'), 'tx-unknown', new wire.TransactionDoneMessage('victim', 0, true, ''))
+    await until(function() {
+      return toApp.length >= 2
+    })
+    await delay(100)
+    expect(recovered).to.eql([])
+    expect(toApp).to.have.length(2)
   })
 
   it('should tell the UI when a device of its node gets low on battery', async function() {
